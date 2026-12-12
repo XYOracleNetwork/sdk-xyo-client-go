@@ -10,8 +10,11 @@ jobs:
   test:
     strategy:
       matrix:
-        os: [ ubuntu-latest, macos-latest ]
+        os: [ ubuntu-latest, windows-latest ]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -47,15 +50,16 @@ jobs:
           rm -rf coverage
           mkdir -p coverage/secp256k1 coverage/ml-dsa-65 coverage/merged
 
+          WORKSPACE="$(pwd -W 2>/dev/null || pwd)"
           COVERPKG="github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/account,github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/payload,github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/boundwitness,github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-client,github.com/XYOracleNetwork/sdk-xyo-client-go/xl1-protocol"
 
           XYO_TEST_ACCOUNT_ALGORITHM=secp256k1 go test -race -covermode=atomic -coverpkg="$COVERPKG" \
             ./xyo-protocol/account ./xyo-protocol/payload ./xyo-protocol/boundwitness ./xyo-client ./xl1-protocol ./integration/... \
-            -args -test.gocoverdir="$PWD/coverage/secp256k1"
+            -args -test.gocoverdir="$WORKSPACE/coverage/secp256k1"
 
           XYO_TEST_ACCOUNT_ALGORITHM=ml-dsa-65 go test -race -covermode=atomic -coverpkg="$COVERPKG" \
             ./xyo-protocol/account ./xyo-protocol/payload ./xyo-protocol/boundwitness ./xyo-client ./xl1-protocol ./integration/... \
-            -args -test.gocoverdir="$PWD/coverage/ml-dsa-65"
+            -args -test.gocoverdir="$WORKSPACE/coverage/ml-dsa-65"
 
           go test -race ./xyo-protocol/xyotest
 
