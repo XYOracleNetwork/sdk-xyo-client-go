@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0.0",
+  "group": "xyo-client",
+  "name": "module-queries",
+  "description": "Shared XYO Client SDK vectors: canonical 27 QuerySchemas, Archivist 'next' cursor pagination semantics, and deterministic client test mnemonics.",
+  "sources": {
+    "@xyo-network/sdk": "9.0.2"
+  },
+  "query_schemas": [
+    "network.xyo.query.archivist.all",
+    "network.xyo.query.archivist.clear",
+    "network.xyo.query.archivist.commit",
+    "network.xyo.query.archivist.delete",
+    "network.xyo.query.archivist.get",
+    "network.xyo.query.archivist.insert",
+    "network.xyo.query.archivist.next",
+    "network.xyo.query.archivist.snapshot",
+    "network.xyo.query.bridge.connect",
+    "network.xyo.query.bridge.disconnect",
+    "network.xyo.query.bridge.expose",
+    "network.xyo.query.bridge.unexpose",
+    "network.xyo.query.diviner.divine",
+    "network.xyo.query.module.address",
+    "network.xyo.query.module.address.previous",
+    "network.xyo.query.module.describe",
+    "network.xyo.query.module.discover",
+    "network.xyo.query.module.manifest",
+    "network.xyo.query.module.state",
+    "network.xyo.query.module.subscribe",
+    "network.xyo.query.node.attach",
+    "network.xyo.query.node.attached",
+    "network.xyo.query.node.certify",
+    "network.xyo.query.node.detach",
+    "network.xyo.query.node.registered",
+    "network.xyo.query.sentinel.report",
+    "network.xyo.query.witness.observe"
+  ],
+  "archivist_next_semantics": {
+    "salts": [
+      "0",
+      "1",
+      "2",
+      "3"
+    ],
+    "cases": [
+      {
+        "cursor_index": 0,
+        "open": true,
+        "order": "asc",
+        "limit": 2,
+        "expected_salts": [
+          "1",
+          "2"
+        ]
+      },
+      {
+        "cursor_index": 1,
+        "open": false,
+        "order": "asc",
+        "limit": 2,
+        "expected_salts": [
+          "1",
+          "2"
+        ]
+      },
+      {
+        "cursor_index": 2,
+        "open": true,
+        "order": "desc",
+        "limit": 10,
+        "expected_salts": [
+          "1",
+          "0"
+        ]
+      },
+      {
+        "cursor_index": 2,
+        "open": false,
+        "order": "desc",
+        "limit": 2,
+        "expected_salts": [
+          "2",
+          "1"
+        ]
+      }
+    ]
+  },
+  "deterministic_test_mnemonics": [
+    "cushion student broken thing poet mistake item dutch traffic gloom awful still",
+    "siren tenant achieve enough tone roof album champion tiny civil lottery hundred",
+    "person wheat floor tumble pond develop sauce attract neither toilet build enrich",
+    "kit sound script century margin into guilt region engine garment lab rifle"
+  ]
+}

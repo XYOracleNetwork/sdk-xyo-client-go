@@ -1,4 +1,4 @@
-# Binaries and build outputs
+# Binaries and coverage
 *.exe
 *.exe~
 *.dll
@@ -6,14 +6,14 @@
 *.dylib
 *.test
 *.out
-coverage.txt
-coverage.html
+*.cover
+coverage/
+coverage.out
 
-# IDE / OS
+# Local test vector cache
+.cache/
+
+# OS / editor artifacts
 .DS_Store
 .idea/
 .vscode/
-*.swp
-
-# JS vector generator dependencies
-xl1-compat/node_modules/

@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0.0",
+  "group": "xyo-client",
+  "title": "XYO Client SDK",
+  "primary_domain": "https://vectors.protocol.xyo.network",
+  "description": "Shared client-layer vectors for canonical QuerySchemas, Archivist cursor pagination semantics, and deterministic multi-node test mnemonics.",
+  "files": [
+    {
+      "id": "module-queries",
+      "filename": "module-queries.json",
+      "path": "/vectors/xyo-client/module-queries.json",
+      "url": "https://vectors.protocol.xyo.network/vectors/xyo-client/module-queries.json",
+      "description": "Shared XYO Client SDK vectors: canonical 27 QuerySchemas, Archivist 'next' cursor pagination semantics, and deterministic client test mnemonics.",
+      "schema_version": "1.0.0",
+      "vector_count": 35,
+      "bytes": 2643,
+      "sha256": "66ed8ac962765cf16d8ff96104b46f5bc7ae8fbe044b7c2571680d80474a7419"
+    }
+  ]
+}

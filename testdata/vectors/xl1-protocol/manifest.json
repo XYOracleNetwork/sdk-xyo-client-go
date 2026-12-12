@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0.0",
+  "group": "xl1-protocol",
+  "title": "XL1 Chain Protocol",
+  "primary_domain": "https://vectors.protocol.xl1.network",
+  "description": "Authoritative XL1 chain protocol vectors for arbitrary-precision denominations (AttoXL1–XL1), ShiftedBigInt formatting, TransactionBoundWitness & BlockBoundWitness wire tuples, block ranges, and step sizes.",
+  "files": [
+    {
+      "id": "amounts",
+      "filename": "amounts.json",
+      "path": "/vectors/xl1-protocol/amounts.json",
+      "url": "https://vectors.protocol.xl1.network/vectors/xl1-protocol/amounts.json",
+      "description": "XL1 arbitrary-precision denomination conversions (AttoXL1 through XL1), ShiftedBigInt formatting rules, and string parsing edge cases.",
+      "schema_version": "1.0.0",
+      "vector_count": 16,
+      "bytes": 3548,
+      "sha256": "d21e092f8d9874add5877ce292dc1b35fd7c0b2a5daf7821e8cf8b4b1331d8b8"
+    },
+    {
+      "id": "transactions-and-blocks",
+      "filename": "transactions-and-blocks.json",
+      "path": "/vectors/xl1-protocol/transactions-and-blocks.json",
+      "url": "https://vectors.protocol.xl1.network/vectors/xl1-protocol/transactions-and-blocks.json",
+      "description": "Deterministic XL1 TransactionBoundWitness (HydratedTransaction wire 2-tuple, bare-hex fees, elevate|<hash> script), BlockBoundWitness (HydratedBlock wire 2-tuple), XL1BlockRange parsing, and StepSizes constants.",
+      "schema_version": "1.0.0",
+      "vector_count": 14,
+      "bytes": 3772,
+      "sha256": "27ccb4f7b00d675342e3ccbbc302b907067166c07e44a5df3d5fc39f91ff9ce0"
+    }
+  ]
+}
