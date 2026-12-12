@@ -190,5 +190,14 @@
       "iat": 1700000000,
       "exp": 1700003600
     }
-  }
+  },
+  "invalid_signatures": [
+    {
+      "id": "high-s",
+      "address": "5e7a847447e7fec41011ae7d32d768f86605ba03",
+      "message_hash": "4b688df40bcedbe641ddb16ff0a1842d9c67ea1c3bf63f3e0471baa664531d1a",
+      "signature": "b61dad551e910e2793b4f9f880125b5799086510ce102fad0222c1b093c60a6bc755ca10a9068079ac8d9617416a7cd41077093061c1e9bcb2f81812086ae603",
+      "expected_valid": false
+    }
+  ]
 }

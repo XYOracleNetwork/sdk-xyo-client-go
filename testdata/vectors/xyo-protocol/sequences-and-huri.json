@@ -50,7 +50,8 @@
       "network.xyo.test-1",
       "network.xyo.test_1",
       "network.xyo.test "
-    ]
+    ],
+    "validator": "SchemaNameValidator"
   },
   "huris": {
     "valid": [
@@ -73,6 +74,26 @@
       "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
       "https://api.archivist.xyo.network/Archivist/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
       "not-a-huri"
+    ]
+  },
+  "schema_syntax": {
+    "validator": "isSchema",
+    "valid": [
+      "network.xyo.boundwitness",
+      "network.xyo.location.current",
+      "network.xyo.id",
+      "network",
+      "network.xyo"
+    ],
+    "invalid": [
+      "",
+      "Network.Xyo.Test",
+      "network.xyo..test",
+      ".network.xyo.test",
+      "network.xyo.test.",
+      "network.xyo.test-1",
+      "network.xyo.test_1",
+      "network.xyo.test "
     ]
   }
 }

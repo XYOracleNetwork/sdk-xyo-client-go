@@ -66,13 +66,7 @@ func TestSharedSequencesSchemasHuriAndCanonicalEdgeVectors(t *testing.T) {
 		if got, err := payload.DataHash(raw); err != nil || got != tc.DataHash {
 			t.Errorf("%s dataHash: got %s err=%v want %s", tc.ID, got, err, tc.DataHash)
 		}
-		if tc.ID == "utf16-surrogate-before-pua" {
-			// U+0073 ('s') < U+1F600 (0xD83D 0xDE00) < U+E000 (0xE000) in UTF-16 code units.
-			wantCanon := "{\"schema\":\"network.xyo.test\",\"😀\":2,\"\ue000\":1}"
-			if string(canon) != wantCanon {
-				t.Errorf("%s canon: got %s want %s", tc.ID, string(canon), wantCanon)
-			}
-		} else if string(canon) != tc.CanonicalAllMeta {
+		if string(canon) != tc.CanonicalAllMeta {
 			t.Errorf("%s canon:\n got  %s\n want %s", tc.ID, string(canon), tc.CanonicalAllMeta)
 		}
 	}

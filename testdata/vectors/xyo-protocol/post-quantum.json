@@ -21,7 +21,8 @@
     "bundle_length": 5261,
     "public_key_first_32_hex": "43ad6560d3bb684667a559ee6ec7c816020e5b65671f270f2353a8c912b6c26b",
     "public_key_last_32_hex": "486432b090f0cce86aa84b661ff22d4a56035e821a1ce30f33afeb6c7b8fa9ce",
-    "address": "qm651wak8nq7djlzhs3k8rmc0m87uta23ttt72zl7n0"
+    "address": "qm651wak8nq7djlzhs3k8rmc0m87uta23ttt72zl7n0",
+    "public_key_sha256": "6fb1146b85539fb5c53d35b66dae94202fcd5575a537172cf1156220476f7920"
   },
   "bip85_spec_vectors": {
     "master_xprv": "xprv9s21ZrQH143K2LBWUUQRFXhucrQqBpKdRRxNVq2zBqsx8HVqFk2uYo8kmbaLLHRdqtQpUm98uKfu3vca1LqdGhUtyoFnCNkfmXRyPXLjbKb",

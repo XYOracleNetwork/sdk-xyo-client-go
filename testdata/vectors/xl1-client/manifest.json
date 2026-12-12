@@ -3,18 +3,18 @@
   "group": "xl1-client",
   "title": "XL1 Client SDK",
   "primary_domain": "https://vectors.protocol.xl1.network",
-  "description": "Shared XL1 JSON-RPC 2.0 wire contract vectors, standard RPC method catalogs, and >2^53 precision balance values.",
+  "description": "Shared XL1 JSON-RPC 2.0 wire contract vectors, SDK-specific RPC catalogs, and >2^53 precision balance values.",
   "files": [
     {
       "id": "rpc-methods",
       "filename": "rpc-methods.json",
       "path": "/vectors/xl1-client/rpc-methods.json",
       "url": "https://vectors.protocol.xl1.network/vectors/xl1-client/rpc-methods.json",
-      "description": "Shared XL1 Client JSON-RPC 2.0 wire contract vectors: standard RPC method catalog, error codes, id=0/id=null/notification/batch handling, and >2^53 arbitrary-precision balance preservation.",
+      "description": "Qualified balance wire values, JavaScript RPC schema keys, compatibility method catalog, JSON-RPC errors, IDs, notifications and batches.",
       "schema_version": "1.0.0",
-      "vector_count": 80,
-      "bytes": 3901,
-      "sha256": "0b91eb3b9a00bd14dacd5ce722b15c765fffa90b4800bf9b1ba8c36459f0152a"
+      "vector_count": 92,
+      "bytes": 12023,
+      "sha256": "feb3c25c56c4bf3c33db4114ba7040d444875486d567c1df7b4388917ec86b7d"
     }
   ]
 }

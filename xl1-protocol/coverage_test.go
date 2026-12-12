@@ -21,6 +21,33 @@ import (
 	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/xyotest"
 )
 
+func TestQualifiedBalanceWireValues(t *testing.T) {
+	var vectors struct {
+		Cases []struct {
+			Wire    string `json:"wire_atto"`
+			Decimal string `json:"decimal_atto"`
+		} `json:"qualified_account_balances"`
+	}
+	if err := xyotest.LoadVectorFile("xl1-client", "rpc-methods.json", &vectors); err != nil {
+		t.Fatal(err)
+	}
+	if len(vectors.Cases) == 0 {
+		t.Fatal("missing balance vectors")
+	}
+	for _, tc := range vectors.Cases {
+		viewer := xl1protocol.NewAccountBalanceViewer(&stubRawTransport{fn: func() (json.RawMessage, error) {
+			return json.Marshal([]any{map[string]string{"addr": tc.Wire}, xl1protocol.ChainQualification{}})
+		}})
+		got, err := viewer.QualifiedAccountBalances(context.Background(), []string{"addr"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Data["addr"].String() != tc.Decimal {
+			t.Errorf("wire %s: got %s want %s", tc.Wire, got.Data["addr"].String(), tc.Decimal)
+		}
+	}
+}
+
 func TestSharedXL1Vectors(t *testing.T) {
 	// 1. xl1-protocol/amounts.json
 	var amtDoc struct {
@@ -153,6 +180,9 @@ func TestSharedXL1Vectors(t *testing.T) {
 		t.Fatalf("ValidateBlock vector failed: %v", errs)
 	}
 
+	if len(tbDoc.StepSizes) != len(xl1protocol.StepSizesValues) {
+		t.Fatal("incomplete step sizes")
+	}
 	for i, want := range tbDoc.StepSizes {
 		got, err := xl1protocol.StepSize(i)
 		if err != nil || got != want {
@@ -1064,7 +1094,7 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 	backend.Register(xl1protocol.RPCMethodTransactionViewerTransactionByBlockHashAndIndex, func(context.Context, []json.RawMessage) (any, error) { return sampleTx, nil })
 	backend.Register(xl1protocol.RPCMethodTransactionViewerTransactionByBlockNumAndIndex, func(context.Context, []json.RawMessage) (any, error) { return sampleTx, nil })
 	backend.Register(xl1protocol.RPCMethodAccountBalanceViewerQualifiedBalances, func(context.Context, []json.RawMessage) (any, error) {
-		return []any{map[string]any{sampleAddr: "99999999999999999999999999"}, xl1protocol.ChainQualification{Head: sampleHash, Range: []int64{0, 42}}}, nil
+		return []any{map[string]any{sampleAddr: "52b7d2dcc80cd2e3ffffff"}, xl1protocol.ChainQualification{Head: sampleHash, Range: []int64{0, 42}}}, nil
 	})
 	backend.Register(xl1protocol.RPCMethodAccountBalanceViewerQualifiedBalanceHistories, func(context.Context, []json.RawMessage) (any, error) {
 		return []any{
