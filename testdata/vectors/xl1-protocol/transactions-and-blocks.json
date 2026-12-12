@@ -1,0 +1,123 @@
+{
+  "schema_version": "1.0.0",
+  "group": "xl1-protocol",
+  "name": "transactions-and-blocks",
+  "description": "Deterministic XL1 TransactionBoundWitness (HydratedTransaction wire 2-tuple, bare-hex fees, elevate|<hash> script), BlockBoundWitness (HydratedBlock wire 2-tuple), XL1BlockRange parsing, and StepSizes constants.",
+  "sources": {
+    "@xyo-network/xl1-protocol": "5.10.21",
+    "@xyo-network/sdk-protocol": "9.0.3"
+  },
+  "transaction": {
+    "signer_private_key": "7f71bc5644f8f521f7e9b73f7a391e82c05432f8a9d36c44d6b1edbf1d8db62f",
+    "recipient_address": "6370ef2f4db3611d657b90667de398a2cc2a370c",
+    "chain": "c5fe2e6f6841cbab12d8c0618be2df8c6156cc44",
+    "nbf": 100,
+    "exp": 200,
+    "transfer_atto_bare_hex": "de0b6b3a7640000",
+    "data_hash": "df7a8f4500b7986b913435ed0a765c39c792fe5baeb30db85fe9e8d07b17173d",
+    "root_hash": "72f959237ce8011f6efceae10f75c36365ae17b2f6a23ada324c8a6b5e799eee",
+    "wire_tuple": [
+      {
+        "addresses": [
+          "5e7a847447e7fec41011ae7d32d768f86605ba03"
+        ],
+        "payload_hashes": [
+          "b13d09c441b3936a2bec5b28e28b0152dcd10c65180efd802758693677322b48"
+        ],
+        "payload_schemas": [
+          "network.xyo.transfer"
+        ],
+        "previous_hashes": [
+          null
+        ],
+        "schema": "network.xyo.boundwitness",
+        "from": "5e7a847447e7fec41011ae7d32d768f86605ba03",
+        "chain": "c5fe2e6f6841cbab12d8c0618be2df8c6156cc44",
+        "nbf": 100,
+        "exp": 200,
+        "fees": {
+          "base": "e8d4a51000",
+          "gasLimit": "38d7ea4c68000",
+          "gasPrice": "2540be400",
+          "priority": "0"
+        },
+        "$signatures": [
+          "480fa3536adde84865a5fdd0b3b2991bd645e53bebaea3834d23e391ab92418f3df8ca2b45859ecec4efa49bb6ccabdb8c82dc4ea79ee87443432b36e61908fa"
+        ],
+        "script": [
+          "elevate|b13d09c441b3936a2bec5b28e28b0152dcd10c65180efd802758693677322b48"
+        ]
+      },
+      [
+        {
+          "schema": "network.xyo.transfer",
+          "from": "5e7a847447e7fec41011ae7d32d768f86605ba03",
+          "transfers": {
+            "6370ef2f4db3611d657b90667de398a2cc2a370c": "de0b6b3a7640000"
+          }
+        }
+      ]
+    ]
+  },
+  "block": {
+    "signer_private_key": "7f71bc5644f8f521f7e9b73f7a391e82c05432f8a9d36c44d6b1edbf1d8db62f",
+    "chain": "c5fe2e6f6841cbab12d8c0618be2df8c6156cc44",
+    "block": 1,
+    "epoch": 1700000000000,
+    "data_hash": "291903930fcd4e098be02fa4a9825a820e9f3af2b5fd718c89e305318aa2dabc",
+    "root_hash": "63e469147fe92d67c65fe2fe774a46285545fd0e0d1f457a00e2f43a07d7fdc5",
+    "wire_tuple": [
+      {
+        "addresses": [
+          "5e7a847447e7fec41011ae7d32d768f86605ba03"
+        ],
+        "payload_hashes": [
+          "2742575861e7d02ea4fd4146264de680ab9dbf14f9dcbfaa99b9b01311d3c4a6"
+        ],
+        "payload_schemas": [
+          "network.xyo.time"
+        ],
+        "previous_hashes": [
+          null
+        ],
+        "schema": "network.xyo.boundwitness",
+        "block": 1,
+        "chain": "c5fe2e6f6841cbab12d8c0618be2df8c6156cc44",
+        "previous": "0000000000000000000000000000000000000000000000000000000000000001",
+        "$signatures": [
+          "1596e84c819249e319fc870b583bf498e72a455312f9b78b8b29c5b55672d954026bfb6d5d1e1b51b6bfccae0508edd77f518eee40e8847e760694cd3dd06fd3"
+        ]
+      },
+      [
+        {
+          "schema": "network.xyo.time",
+          "epoch": 1700000000000
+        }
+      ]
+    ]
+  },
+  "step_sizes": [
+    7,
+    31,
+    211,
+    2311,
+    30031,
+    510511,
+    9699691
+  ],
+  "block_ranges": {
+    "valid": [
+      {
+        "key": "100|250",
+        "start": 100,
+        "end": 250
+      }
+    ],
+    "invalid": [
+      "bad",
+      "100",
+      "a|b",
+      "100|250|300"
+    ]
+  }
+}

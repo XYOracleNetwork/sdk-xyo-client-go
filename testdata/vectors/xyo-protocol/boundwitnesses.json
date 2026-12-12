@@ -1,0 +1,170 @@
+{
+  "schema_version": "1.0.0",
+  "group": "xyo-protocol",
+  "name": "boundwitnesses",
+  "description": "Signed BoundWitness construction, multi-party signing, root_hash & data_hash verification, and the XYO Yellow Paper §8.5 4-step chained sequence.",
+  "sources": {
+    "@xyo-network/boundwitness-builder": "5.3.30",
+    "XYO_YELLOW_PAPER": "§8.5"
+  },
+  "bound_witnesses": [
+    {
+      "id": "single-signer-single-payload",
+      "signer_private_keys": [
+        "7f71bc5644f8f521f7e9b73f7a391e82c05432f8a9d36c44d6b1edbf1d8db62f"
+      ],
+      "payloads_raw_json": [
+        "{\"schema\":\"network.xyo.test\",\"value\":\"hello\"}"
+      ],
+      "addresses": [
+        "5e7a847447e7fec41011ae7d32d768f86605ba03"
+      ],
+      "payload_hashes": [
+        "5d185be39c900cd03ba18d4bfeb91ae1d00400749b19bbb7651ffe15771bfc97"
+      ],
+      "payload_schemas": [
+        "network.xyo.test"
+      ],
+      "previous_hashes": [
+        null
+      ],
+      "data_hash": "f35f6aef1bada3e11fa3721b9128978dd4a0f2645142928693571a7c32971d8e",
+      "signatures": [
+        "087c83308ef373ebe1ee4250a53206c71e57f8bc6d18800693c28e45a816bafc7da7e8155505b54ecf331ef36fb6af222070a46ce497906fe47b56eb5210ede5"
+      ],
+      "root_hash": "b1499025e01c8111d6924afda9c229193d1ec2d744b19a427e2cfd3c08e14911"
+    },
+    {
+      "id": "single-signer-two-payloads",
+      "signer_private_keys": [
+        "7f71bc5644f8f521f7e9b73f7a391e82c05432f8a9d36c44d6b1edbf1d8db62f"
+      ],
+      "payloads_raw_json": [
+        "{\"schema\":\"network.xyo.test\",\"value\":\"hello\"}",
+        "{\"schema\":\"network.xyo.id\",\"salt\":\"42\"}"
+      ],
+      "addresses": [
+        "5e7a847447e7fec41011ae7d32d768f86605ba03"
+      ],
+      "payload_hashes": [
+        "5d185be39c900cd03ba18d4bfeb91ae1d00400749b19bbb7651ffe15771bfc97",
+        "770b6ca959389c0da23ac969d1d6288c8e96542ce43570a652a2b1f5e4c9759d"
+      ],
+      "payload_schemas": [
+        "network.xyo.test",
+        "network.xyo.id"
+      ],
+      "previous_hashes": [
+        null
+      ],
+      "data_hash": "36ed6714735fe7d78e8f1d785506f4b19ca7b589da0c03ac0d261c40139919f0",
+      "signatures": [
+        "ed137ec22602a6cf047c844e3d7f8b06395019e5b3094b5fe80d50a2b62003f30896bb33ec13ff83acdac757546953531d44dd874344ad8e74ccc1ae1b09c643"
+      ],
+      "root_hash": "0f74c2472af5658cc8de781ea74166370cda38e98288dcd3beaae4ba76bd7c2c"
+    },
+    {
+      "id": "three-signers-two-payloads",
+      "signer_private_keys": [
+        "7f71bc5644f8f521f7e9b73f7a391e82c05432f8a9d36c44d6b1edbf1d8db62f",
+        "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+        "1111111111111111111111111111111111111111111111111111111111111111"
+      ],
+      "payloads_raw_json": [
+        "{\"schema\":\"network.xyo.test\",\"value\":\"hello\"}",
+        "{\"schema\":\"network.xyo.id\",\"salt\":\"42\"}"
+      ],
+      "addresses": [
+        "5e7a847447e7fec41011ae7d32d768f86605ba03",
+        "6370ef2f4db3611d657b90667de398a2cc2a370c",
+        "19e7e376e7c213b7e7e7e46cc70a5dd086daff2a"
+      ],
+      "payload_hashes": [
+        "5d185be39c900cd03ba18d4bfeb91ae1d00400749b19bbb7651ffe15771bfc97",
+        "770b6ca959389c0da23ac969d1d6288c8e96542ce43570a652a2b1f5e4c9759d"
+      ],
+      "payload_schemas": [
+        "network.xyo.test",
+        "network.xyo.id"
+      ],
+      "previous_hashes": [
+        null,
+        null,
+        null
+      ],
+      "data_hash": "c693cece2fbd348d1287d5e066e6cb8531c1c15ef91a66d5adff9ac32eafdd8c",
+      "signatures": [
+        "bc4b1a4be9d69cc19875f801238938347628d27969bd15801dbe3ac89df1636d4a06e54569b225d75ad00278248a5732dcda65896c59902aa67758ca03fbb6fa",
+        "50601e96aad678b43692100659ae62fca5892279f95f4f12cd775ca5a824b87167d9006c1ffbde35ba1c31edba738b0a0503808fd4615f302883fd43c1da4151",
+        "6111bfd91c04139578276e385ef820a4a518f7dda91d688d9c2a9a7e8b71a00b7754c135d9c7b64d58f6bf0cc5b9575c3823baa615e2d9c6821fce114423f8c1"
+      ],
+      "root_hash": "84d2fbcd0a497ebd4d243d3e6abceba2cf4b41262a3bcb2e52fa4b08650f84b5"
+    }
+  ],
+  "yellow_paper_8_5_chain": {
+    "wallets": [
+      {
+        "id": "w1",
+        "mnemonic": "report door cry include salad horn recipe luxury access pledge husband maple busy double olive",
+        "path": "m/44'/60'/0'/0/0",
+        "address": "25524ca99764d76ca27604bb9727f6e2f27c4533"
+      },
+      {
+        "id": "w2",
+        "mnemonic": "turn you orphan sauce act patient village entire lava transfer height sense enroll quit idle",
+        "path": "m/44'/60'/0'/0/0",
+        "address": "fdced2c3549289049bebf743fb721df211633fbf"
+      }
+    ],
+    "steps": [
+      {
+        "step": 1,
+        "signers": [
+          "w1"
+        ],
+        "id_salts": [
+          "0"
+        ],
+        "data_hash": "750113b9826ba94b622667b06cd8467f1330837581c28907c16160fec20d0a4b",
+        "root_hash": "66fffbe36ad8af17f00fe76b40dd7e6df3d1637b5bb1f90253db17f86a242956"
+      },
+      {
+        "step": 2,
+        "signers": [
+          "w2"
+        ],
+        "id_salts": [
+          "1"
+        ],
+        "data_hash": "bacd010d79126a154339e59c11c5b46be032c3bef65626f83bcafe968dc6dd1b",
+        "root_hash": "133ccc6cfea0c7ba2adeb21f24adf6557683871e7b9a89eea72ec3f0078e8e33"
+      },
+      {
+        "step": 3,
+        "signers": [
+          "w1",
+          "w2"
+        ],
+        "id_salts": [
+          "2",
+          "3"
+        ],
+        "data_hash": "73245ef73517913f4b57c12d56d81199968ecd8fbefea9ddc474f43dd6cfa8c8",
+        "root_hash": "930c5b01d2659b5e098da093d5e83f2f99ed9b2536af9d309cf980da8d3a6c25"
+      },
+      {
+        "step": 4,
+        "signers": [
+          "w1",
+          "w2"
+        ],
+        "id_salts": [
+          "4",
+          "5"
+        ],
+        "data_hash": "210d86ea43d82b85a49b77959a8ee4e6016ff7036254cfa39953befc66073010",
+        "root_hash": "62830e4dd1f40625faca1da3c678d0ac57e73006706f4ef3a87d1c6f2656e223"
+      }
+    ]
+  }
+}

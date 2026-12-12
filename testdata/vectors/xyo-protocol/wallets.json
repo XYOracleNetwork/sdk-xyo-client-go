@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0.0",
+  "group": "xyo-protocol",
+  "name": "wallets",
+  "description": "BIP-39 mnemonic seed derivation, BIP-32/BIP-44 hierarchical derivation paths, compressed/uncompressed public keys, and official BIP-32 Test Vector 1 xprv/xpub cases.",
+  "sources": {
+    "@xyo-network/wallet": "5.3.30",
+    "BIP-32": "Test Vector 1"
+  },
+  "hd_wallets": [
+    {
+      "mnemonic": "later puppy sound rebuild rebuild noise ozone amazing hope broccoli crystal grief",
+      "derivations": [
+        {
+          "path": "m/44'/60'/0'/0/0",
+          "private_key": "96a7705eedbb701a03ee235911253fd3eb80e48a06106c0bf957d42b72bd8efa",
+          "public_key_uncompressed": "a9f10779cb44e73a1983b8225ce9de96ff63cbc8a2900db102fa55a38a14b206f850a6decf0d0277c8ea237d865a06b6237f07eaf4273217ed6b2ed830161bef",
+          "address": "e46c258c74c7c1df33d7caa4c2c664dc0843ab3f"
+        },
+        {
+          "path": "m/44'/60'/0'/0/1",
+          "private_key": "edd1743fd3d99c73a7bd08913cbbb9e9f8eb83bb0a6252ef9936859a32e80896",
+          "public_key_uncompressed": "847ce60dc4a5350d7e4e7ff0ee6d4555aed4bedee79d9daf4e701c78f088b912c938e6de756bef1bf259076f8b6c32594a20bbb01c049f89f49dae3c2a7722c2",
+          "address": "148c7da67c48a8c6da464ba8b3619c2fd4037a43"
+        },
+        {
+          "path": "m/44'/60'/0'/0/2",
+          "private_key": "13d92880540926a2629d3ffaa941d5b3e5fc592600d7116055d768bbbf7f573d",
+          "public_key_uncompressed": "9560b5d8f0fc1eae3560bdcf30dd2e8780c0d87c7a0ec98864eaa28e8f577d2a8d52b8fb99815369fdb5c6548cdf5550779096229b7e05064a88eeb279e7dbac",
+          "address": "01fddaebcae8e07fe73e61189c3e8eebb8eeea7a"
+        },
+        {
+          "path": "m/44'/60'/0'/0/3",
+          "private_key": "5d0b7698b246acfba221ab807329978e11f6e787487e07506a8b71f2d553212f",
+          "public_key_uncompressed": "96fc2293d70e7605e9ce083566ca61c51579bfdedcaf83bfa431ca99f60c7285eb0b373ba50f4dbac8959d7544b7c9efdaaf9fff32fd7100a457ed983da547c9",
+          "address": "f042d8b3be827d15bc7eb5f6bb084155901387c1"
+        },
+        {
+          "path": "m/44'/60'/0'/0/4",
+          "private_key": "6b7784101230fc47fccce8e18b84875b1c2ac08845280ef6e8f0ee1264f9ad19",
+          "public_key_uncompressed": "1f81356f74a0684e0f3e821d0690b3e40aa8feb82493fd155b3db6ae901d217529e1300aa0ac852bb168112d6fe84a89ba3426f47173340b6e4b97af4d956be2",
+          "address": "286d66921394635a2af267e4d437e852e21611cc"
+        },
+        {
+          "path": "m/44'/60'/0'/0/5",
+          "private_key": "965c1f089061654e6cac6df0fc05e5d8567364bfe03872368e6c0ae1dba737d7",
+          "public_key_uncompressed": "9119eec112a484dfdb14840ecc90175f3b71311f085dc0409caa662af09f32955fbad9f74575f6bf45bc342a6483baa39bc2df7c36cc74015cf35471aea8e1bf",
+          "address": "7c32688ee81facf6fb4d750c008ac7dce045d54e"
+        },
+        {
+          "path": "m/44'/60'/0'/0/6",
+          "private_key": "b2b46456d3f55868b262a26d47a45199070d5f73aedd7143cedef1e7be9c517f",
+          "public_key_uncompressed": "e34a24f033586f86f0e932c34259278d62312376d3d660cc10eeef79eea8ade6743910d9205354e5c0d71d6e9901beaa4cd178f12e5d7f8fc786a9e8f54c0b69",
+          "address": "ef42d5f291aa8ee1d2827c54eee6cd5ef36900ad"
+        },
+        {
+          "path": "m/44'/60'/0'/0/7",
+          "private_key": "b5b197713ce55aefd53b21757d3e61283939063fb4d9f372e0a05df4e29df1e0",
+          "public_key_uncompressed": "d51ef798f10be29edce0c1eba57838fb269aa09fb063076a73d3cf9c0636d3467dd9b4a5a7949be5fe2432cc4df3e1b54a8030a45ce7307d5d06caff1a0f6cac",
+          "address": "244204ea4199444b7066aedb355a2d42c24744df"
+        },
+        {
+          "path": "m/44'/60'/0'/0/8",
+          "private_key": "464febed23a23932fd5dcdd285b17831e0d01f997a365f61dd28b04f819e726c",
+          "public_key_uncompressed": "69261d88e442fa8e4940b43536d838e2bbdbe117e5e7898d7a6e9f6d733a323abb59dfea720af9ffdb8d5a76a62b4d1e7ed2773ab2a612ef930f154291f2a5cb",
+          "address": "35ec9660f547241ba15410460e6b05d28a9cc86b"
+        },
+        {
+          "path": "m/44'/60'/0'/0/9",
+          "private_key": "2f3090899d21afae783013515e11f6b98be94508d291d76ba3eaf2a3216dce91",
+          "public_key_uncompressed": "b9eac9979eba394ea19983e1d1d66b291abf2a3f89cb85d6756ff09e9ebe7e51adc85333d59864fc0f9f050e007778178d2e7cc691f49276b9cbd1680cd00b19",
+          "address": "f57822512f9af193f93c07de729be6cf46d616e3"
+        },
+        {
+          "path": "m/44'/60'/0'/1/0",
+          "private_key": "afe7777b8caa7d1bb2958fc58c3de6f6a2e4dfd270a949ba1a7931aa3fb46a9b",
+          "public_key_uncompressed": "33b861809c4f51d4248b090b2fd800fd35af8102e8174b1307fb670672dc3b7c922487df20804bc2bcc06f6a7c30b16044eb6133074600d72593def3684e64c7",
+          "address": "48e32833c70c53c9c7b6e1c284bf4e2f6c1a2bc6"
+        },
+        {
+          "path": "m/44'/60'/1'/0/0",
+          "private_key": "7f0a72cdd60017c4c431744b616cce9f9010e471cb39235eb6db562fc174377c",
+          "public_key_uncompressed": "5a35707ae8b93cbd6e3200a2c55edf20dbead682f71687f87cf4e5fc0ee92a430e658f469d0ee06693491443e111738eaebc5827a6ba05e98e9adda5fef37ae1",
+          "address": "49677e8eb5b7146daf4f8d887cb7ba39d712991d"
+        }
+      ]
+    },
+    {
+      "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+      "derivations": [
+        {
+          "path": "m/44'/60'/0'/0/0",
+          "private_key": "1ab42cc412b618bdea3a599e3c9bae199ebf030895b039e9db1e30dafb12b727",
+          "public_key_uncompressed": "37b0bb7a8288d38ed49a524b5dc98cff3eb5ca824c9f9dc0dfdb3d9cd600f299a6179912b7451c09896c4098eca7ce6b2e58330672795e847c4d6af44e024230",
+          "address": "9858effd232b4033e47d90003d41ec34ecaeda94"
+        },
+        {
+          "path": "m/44'/60'/0'/0/1",
+          "private_key": "9a983cb3d832fbde5ab49d692b7a8bf5b5d232479c99333d0fc8e1d21f1b55b6",
+          "public_key_uncompressed": "9fd0991d0222b4e1339c1a1a5b5f6d9f6a96672a3247b638ee6156d9ea877a2f1735e3a9260940e4c2225c344a8cea6c7b6a6057d0eb90a9a875f446c131031d",
+          "address": "6fac4d18c912343bf86fa7049364dd4e424ab9c0"
+        }
+      ]
+    }
+  ],
+  "compressed_key_vector": {
+    "mnemonic": "later puppy sound rebuild rebuild noise ozone amazing hope broccoli crystal grief",
+    "path": "m/44'/60'/0'/0/0",
+    "private_key": "96a7705eedbb701a03ee235911253fd3eb80e48a06106c0bf957d42b72bd8efa",
+    "public_key_compressed": "03a9f10779cb44e73a1983b8225ce9de96ff63cbc8a2900db102fa55a38a14b206",
+    "public_key_uncompressed_prefixed": "04a9f10779cb44e73a1983b8225ce9de96ff63cbc8a2900db102fa55a38a14b206f850a6decf0d0277c8ea237d865a06b6237f07eaf4273217ed6b2ed830161bef",
+    "address": "e46c258c74c7c1df33d7caa4c2c664dc0843ab3f"
+  },
+  "bip32_test_vector_1": {
+    "seed_hex": "000102030405060708090a0b0c0d0e0f",
+    "derivations": [
+      {
+        "path": "m",
+        "xprv": "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi"
+      },
+      {
+        "path": "m/0'",
+        "xprv": "xprv9uHRZZhk6KAJC1avXpDAp4MDc3sQKNxDiPvvkX8Br5ngLNv1TxvUxt4cV1rGL5hj6KCesnDYUhd7oWgT11eZG7XnxHrnYeSvkzY7d2bhkJ7"
+      },
+      {
+        "path": "m/0'/1",
+        "xprv": "xprv9wTYmMFdV23N2TdNG573QoEsfRrWKQgWeibmLntzniatZvR9BmLnvSxqu53Kw1UmYPxLgboyZQaXwTCg8MSY3H2EU4pWcQDnRnrVA1xe8fs"
+      }
+    ],
+    "rejected_xpub": "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8"
+  }
+}

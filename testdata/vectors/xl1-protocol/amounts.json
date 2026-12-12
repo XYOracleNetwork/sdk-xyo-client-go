@@ -1,0 +1,161 @@
+{
+  "schema_version": "1.0.0",
+  "group": "xl1-protocol",
+  "name": "amounts",
+  "description": "XL1 arbitrary-precision denomination conversions (AttoXL1 through XL1), ShiftedBigInt formatting rules, and string parsing edge cases.",
+  "sources": {
+    "@xyo-network/xl1-protocol-model": "1.26.34"
+  },
+  "xl1_amounts": [
+    {
+      "label": "zero",
+      "atto": "0",
+      "femto": "0",
+      "pico": "0",
+      "nano": "0",
+      "micro": "0",
+      "milli": "0",
+      "xl1": "0"
+    },
+    {
+      "label": "one-atto",
+      "atto": "1",
+      "femto": "0",
+      "pico": "0",
+      "nano": "0",
+      "micro": "0",
+      "milli": "0",
+      "xl1": "0"
+    },
+    {
+      "label": "one-femto",
+      "atto": "1000",
+      "femto": "1",
+      "pico": "0",
+      "nano": "0",
+      "micro": "0",
+      "milli": "0",
+      "xl1": "0"
+    },
+    {
+      "label": "one-pico",
+      "atto": "1000000",
+      "femto": "1000",
+      "pico": "1",
+      "nano": "0",
+      "micro": "0",
+      "milli": "0",
+      "xl1": "0"
+    },
+    {
+      "label": "one-nano",
+      "atto": "1000000000",
+      "femto": "1000000",
+      "pico": "1000",
+      "nano": "1",
+      "micro": "0",
+      "milli": "0",
+      "xl1": "0"
+    },
+    {
+      "label": "one-micro",
+      "atto": "1000000000000",
+      "femto": "1000000000",
+      "pico": "1000000",
+      "nano": "1000",
+      "micro": "1",
+      "milli": "0",
+      "xl1": "0"
+    },
+    {
+      "label": "one-milli",
+      "atto": "1000000000000000",
+      "femto": "1000000000000",
+      "pico": "1000000000",
+      "nano": "1000000",
+      "micro": "1000",
+      "milli": "1",
+      "xl1": "0"
+    },
+    {
+      "label": "one-xl1",
+      "atto": "1000000000000000000",
+      "femto": "1000000000000000",
+      "pico": "1000000000000",
+      "nano": "1000000000",
+      "micro": "1000000",
+      "milli": "1000",
+      "xl1": "1"
+    },
+    {
+      "label": "ten-xl1",
+      "atto": "10000000000000000000",
+      "femto": "10000000000000000",
+      "pico": "10000000000000",
+      "nano": "10000000000",
+      "micro": "10000000",
+      "milli": "10000",
+      "xl1": "10"
+    },
+    {
+      "label": "thousand-xl1",
+      "atto": "1000000000000000000000",
+      "femto": "1000000000000000000",
+      "pico": "1000000000000000",
+      "nano": "1000000000000",
+      "micro": "1000000000",
+      "milli": "1000000",
+      "xl1": "1000"
+    },
+    {
+      "label": "fractional-nano",
+      "atto": "12345678900",
+      "femto": "12345678",
+      "pico": "12345",
+      "nano": "12",
+      "micro": "0",
+      "milli": "0",
+      "xl1": "0"
+    },
+    {
+      "label": "lossy-divide",
+      "atto": "999",
+      "femto": "0",
+      "pico": "0",
+      "nano": "0",
+      "micro": "0",
+      "milli": "0",
+      "xl1": "0"
+    },
+    {
+      "label": "large",
+      "atto": "1000000000000000000000000000000",
+      "femto": "1000000000000000000000000000",
+      "pico": "1000000000000000000000000",
+      "nano": "1000000000000000000000",
+      "micro": "1000000000000000000",
+      "milli": "1000000000000000",
+      "xl1": "1000000000000"
+    }
+  ],
+  "formatting": [
+    {
+      "atto": "1000000000000000000",
+      "places": 18,
+      "full_string": "1.000000000000000000",
+      "short_string": "1.0"
+    },
+    {
+      "atto": "1500000000000000000",
+      "places": 18,
+      "full_string": "1.500000000000000000",
+      "short_string": "1.5"
+    },
+    {
+      "atto": "1234000000000000000000",
+      "places": 18,
+      "short_string": "1,234.0",
+      "short_string_no_grouping": "1234.0"
+    }
+  ]
+}

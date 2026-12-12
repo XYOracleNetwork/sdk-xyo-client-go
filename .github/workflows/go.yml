@@ -18,10 +18,51 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version-file: xyo-protocol/go.mod
+          cache-dependency-path: "**/go.sum"
 
-      - name: Vet
-        run: go vet ./...
+      - name: Check gofmt
+        run: |
+          UNFORMATTED="$(gofmt -l .)"
+          if [ -n "$UNFORMATTED" ]; then
+            echo "Unformatted Go files:"
+            echo "$UNFORMATTED"
+            exit 1
+          fi
 
-      - name: Test
-        run: go test -race -v ./...
+      - name: Vet all workspace modules
+        run: |
+          go vet ./xyo-protocol/... ./xyo-client/... ./xl1-protocol/... ./integration/... ./cmd/fetch-test-vectors/...
+
+      - name: Test standalone modules (GOWORK=off)
+        run: |
+          (cd xyo-protocol && GOWORK=off go test -race ./...)
+          (cd xyo-client && GOWORK=off go test -race ./...)
+          (cd xl1-protocol && GOWORK=off go test -race ./...)
+          (cd integration && GOWORK=off go test -race ./...)
+
+      - name: Dual-algorithm tests (secp256k1 + ml-dsa-65) with >=95% coverage gate
+        run: |
+          set -euo pipefail
+          rm -rf coverage
+          mkdir -p coverage/secp256k1 coverage/ml-dsa-65 coverage/merged
+
+          COVERPKG="github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/account,github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/payload,github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/boundwitness,github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-client,github.com/XYOracleNetwork/sdk-xyo-client-go/xl1-protocol"
+
+          XYO_TEST_ACCOUNT_ALGORITHM=secp256k1 go test -race -covermode=atomic -coverpkg="$COVERPKG" \
+            ./xyo-protocol/account ./xyo-protocol/payload ./xyo-protocol/boundwitness ./xyo-client ./xl1-protocol ./integration/... \
+            -args -test.gocoverdir="$PWD/coverage/secp256k1"
+
+          XYO_TEST_ACCOUNT_ALGORITHM=ml-dsa-65 go test -race -covermode=atomic -coverpkg="$COVERPKG" \
+            ./xyo-protocol/account ./xyo-protocol/payload ./xyo-protocol/boundwitness ./xyo-client ./xl1-protocol ./integration/... \
+            -args -test.gocoverdir="$PWD/coverage/ml-dsa-65"
+
+          go test -race ./xyo-protocol/xyotest
+
+          go tool covdata merge -i=coverage/secp256k1,coverage/ml-dsa-65 -o=coverage/merged
+          go tool covdata percent -i=coverage/merged
+          go tool covdata textfmt -i=coverage/merged -o=coverage/merged.cover
+
+          TOTAL_PCT="$(go tool cover -func=coverage/merged.cover | awk '/^total:/ {gsub(/%/, "", $3); print $3}')"
+          echo "Combined dual-algorithm statement coverage: ${TOTAL_PCT}%"
+          awk -v pct="$TOTAL_PCT" 'BEGIN { exit (pct + 0 >= 95.0) ? 0 : 1 }'

@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0.0",
+  "group": "xyo-protocol",
+  "name": "sequences-and-huri",
+  "description": "LocalSequence (32 hex) and QualifiedSequence (72 hex) encoding/ordering, schema naming rules, and HURI parsing vectors.",
+  "sequences": [
+    {
+      "epoch_ms": 1700000000000,
+      "nonce": 1,
+      "hash": "ada56ff753c0c9b2ce5e1f823eda9ac53501db2843d8883d6cf6869c18ef7f65",
+      "address": "5e7a847447e7fec41011ae7d32d768f86605ba03",
+      "local_sequence": "0000018bcfe568000000000118ef7f65",
+      "qualified_sequence": "0000018bcfe568000000000118ef7f655e7a847447e7fec41011ae7d32d768f86605ba03"
+    },
+    {
+      "epoch_ms": 1700000000001,
+      "nonce": 0,
+      "hash": "ada56ff753c0c9b2ce5e1f823eda9ac53501db2843d8883d6cf6869c18ef7f65",
+      "address": "5e7a847447e7fec41011ae7d32d768f86605ba03",
+      "local_sequence": "0000018bcfe568010000000018ef7f65",
+      "qualified_sequence": "0000018bcfe568010000000018ef7f655e7a847447e7fec41011ae7d32d768f86605ba03"
+    }
+  ],
+  "schemas": {
+    "valid": [
+      {
+        "schema": "network.xyo.boundwitness",
+        "root_domain": "xyo.network",
+        "levels": 3
+      },
+      {
+        "schema": "network.xyo.location.current",
+        "root_domain": "xyo.network",
+        "levels": 4
+      },
+      {
+        "schema": "network.xyo.id",
+        "root_domain": "xyo.network",
+        "levels": 3
+      }
+    ],
+    "invalid": [
+      "",
+      "network",
+      "network.xyo",
+      "Network.Xyo.Test",
+      "network.xyo..test",
+      ".network.xyo.test",
+      "network.xyo.test.",
+      "network.xyo.test-1",
+      "network.xyo.test_1",
+      "network.xyo.test "
+    ]
+  },
+  "huris": {
+    "valid": [
+      {
+        "input": "https://api.archivist.xyo.network/Archivist/ada56ff753c0c9b2ce5e1f823eda9ac53501db2843d8883d6cf6869c18ef7f65",
+        "scheme": "https",
+        "host": "api.archivist.xyo.network",
+        "path": "Archivist",
+        "hash": "ada56ff753c0c9b2ce5e1f823eda9ac53501db2843d8883d6cf6869c18ef7f65"
+      },
+      {
+        "input": "ada56ff753c0c9b2ce5e1f823eda9ac53501db2843d8883d6cf6869c18ef7f65",
+        "scheme": "https",
+        "host": "api.archivist.xyo.network",
+        "path": "",
+        "hash": "ada56ff753c0c9b2ce5e1f823eda9ac53501db2843d8883d6cf6869c18ef7f65"
+      }
+    ],
+    "invalid": [
+      "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+      "https://api.archivist.xyo.network/Archivist/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+      "not-a-huri"
+    ]
+  }
+}
