@@ -470,55 +470,57 @@ func TestFilePreviousHashStoreRollbackOnPersistError(t *testing.T) {
 	}
 	_ = store
 
-	// Create a file store whose path is an existing non-empty directory so persist fails on write/rename
-	nonEmptyDir := filepath.Join(dir, "dir_as_file")
-	if err := os.Mkdir(nonEmptyDir, 0o700); err != nil {
+	// Make a normal store first, then create a directory at storePath+".tmp" so atomic temp-file
+	// persistence fails portably across Linux, macOS, and Windows (even as root).
+	storeDir := filepath.Join(dir, "store")
+	if err := os.Mkdir(storeDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(nonEmptyDir, "child"), []byte("x"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	// Make a normal store first, verify rollback when parent is read-only
-	roDir := filepath.Join(dir, "ro")
-	if err := os.Mkdir(roDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	storePath := filepath.Join(roDir, "hashes.json")
+	storePath := filepath.Join(storeDir, "hashes.json")
 	fs, err := account.NewFilePreviousHashStore(storePath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	addr := "5e7a847447e7fec41011ae7d32d768f86605ba03"
+	addrNew := "0000000000000000000000000000000000000001"
 	h1 := "1111111111111111111111111111111111111111111111111111111111111111"
 	h2 := "2222222222222222222222222222222222222222222222222222222222222222"
 	if err := fs.SetItem(addr, h1); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(roDir, 0o500); err != nil {
+	if err := os.Mkdir(storePath+".tmp", 0o700); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = os.Chmod(roDir, 0o700) }()
 
-	// Attempt SetItem/SetItemIfMatch/RemoveItem while dir is read-only (non-root)
-	if os.Geteuid() != 0 {
-		if err := fs.SetItem(addr, h2); err == nil {
-			t.Fatal("expected SetItem error on read-only dir")
-		}
-		if got, ok, _ := fs.GetItem(addr); !ok || got != h1 {
-			t.Fatalf("SetItem failed to rollback in-memory state: got=%q ok=%v", got, ok)
-		}
-		if _, err := fs.SetItemIfMatch(addr, &h1, h2); err == nil {
-			t.Fatal("expected SetItemIfMatch error on read-only dir")
-		}
-		if got, ok, _ := fs.GetItem(addr); !ok || got != h1 {
-			t.Fatalf("SetItemIfMatch failed to rollback in-memory state: got=%q ok=%v", got, ok)
-		}
-		if err := fs.RemoveItem(addr); err == nil {
-			t.Fatal("expected RemoveItem error on read-only dir")
-		}
-		if got, ok, _ := fs.GetItem(addr); !ok || got != h1 {
-			t.Fatalf("RemoveItem failed to rollback in-memory state: got=%q ok=%v", got, ok)
-		}
+	if err := fs.SetItem(addr, h2); err == nil {
+		t.Fatal("expected SetItem error when temp path is a directory")
+	}
+	if got, ok, _ := fs.GetItem(addr); !ok || got != h1 {
+		t.Fatalf("SetItem failed to rollback in-memory state: got=%q ok=%v", got, ok)
+	}
+	if err := fs.SetItem(addrNew, h2); err == nil {
+		t.Fatal("expected SetItem error for new key when temp path is a directory")
+	}
+	if _, ok, _ := fs.GetItem(addrNew); ok {
+		t.Fatal("SetItem failed to rollback newly inserted key")
+	}
+	if _, err := fs.SetItemIfMatch(addr, &h1, h2); err == nil {
+		t.Fatal("expected SetItemIfMatch error when temp path is a directory")
+	}
+	if got, ok, _ := fs.GetItem(addr); !ok || got != h1 {
+		t.Fatalf("SetItemIfMatch failed to rollback in-memory state: got=%q ok=%v", got, ok)
+	}
+	if _, err := fs.SetItemIfMatch(addrNew, nil, h2); err == nil {
+		t.Fatal("expected SetItemIfMatch error for new key when temp path is a directory")
+	}
+	if _, ok, _ := fs.GetItem(addrNew); ok {
+		t.Fatal("SetItemIfMatch failed to rollback newly inserted key")
+	}
+	if err := fs.RemoveItem(addr); err == nil {
+		t.Fatal("expected RemoveItem error when temp path is a directory")
+	}
+	if got, ok, _ := fs.GetItem(addr); !ok || got != h1 {
+		t.Fatalf("RemoveItem failed to rollback in-memory state: got=%q ok=%v", got, ok)
 	}
 }
 
