@@ -124,6 +124,7 @@ func TestSharedAccountWalletAndPostQuantumVectors(t *testing.T) {
 			PublicKeyLength  int    `json:"public_key_length"`
 			SignatureLength  int    `json:"signature_length"`
 			BundleLength     int    `json:"bundle_length"`
+			PublicKeySHA256  string `json:"public_key_sha256"`
 			PublicKeyFirst32 string `json:"public_key_first_32_hex"`
 			PublicKeyLast32  string `json:"public_key_last_32_hex"`
 			Address          string `json:"address"`
@@ -158,6 +159,10 @@ func TestSharedAccountWalletAndPostQuantumVectors(t *testing.T) {
 	}
 	if qa.Address() != pqDoc.ACVP.Address || len(qa.PublicKey()) != pqDoc.ACVP.PublicKeyLength {
 		t.Fatalf("ACVP mismatch: addr=%s pkLen=%d", qa.Address(), len(qa.PublicKey()))
+	}
+	publicKeyHash := sha256.Sum256(qa.PublicKey())
+	if hex.EncodeToString(publicKeyHash[:]) != pqDoc.ACVP.PublicKeySHA256 {
+		t.Fatal("ACVP public key SHA-256 mismatch")
 	}
 	if hex.EncodeToString(qa.PublicKey()[:32]) != pqDoc.ACVP.PublicKeyFirst32 ||
 		hex.EncodeToString(qa.PublicKey()[len(qa.PublicKey())-32:]) != pqDoc.ACVP.PublicKeyLast32 {

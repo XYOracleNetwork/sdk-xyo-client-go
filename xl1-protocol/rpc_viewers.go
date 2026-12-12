@@ -152,7 +152,13 @@ func (v *AccountBalanceViewer) QualifiedAccountBalances(
 	}
 	balances := make(map[string]AttoXL1, len(rawBalances))
 	for addr, val := range rawBalances {
-		atto, err := ParseFlexibleAtto(val)
+		// The qualified balance schema encodes strings as hex, including digits-only values.
+		var atto AttoXL1
+		if wire, ok := val.(string); ok {
+			atto, err = AttoXL1FromHex(wire)
+		} else {
+			atto, err = ParseFlexibleAtto(val)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("parse balance for %s: %w", addr, err)
 		}

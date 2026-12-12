@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "group": "xl1-client",
   "name": "rpc-methods",
-  "description": "Shared XL1 Client JSON-RPC 2.0 wire contract vectors: standard RPC method catalog, error codes, id=0/id=null/notification/batch handling, and >2^53 arbitrary-precision balance preservation.",
+  "description": "Qualified balance wire values, JavaScript RPC schema keys, compatibility method catalog, JSON-RPC errors, IDs, notifications and batches.",
   "sources": {
     "@xyo-network/xl1-sdk": "5.10.21"
   },
@@ -93,5 +93,273 @@
     "transferBalanceViewer_transferPairBalance",
     "transferBalanceViewer_transferPairBalanceHistory",
     "transferBalanceViewer_transferPairBalances"
+  ],
+  "schema_profiles": {
+    "network": [
+      "accountBalanceViewer_qualifiedAccountBalanceHistories",
+      "accountBalanceViewer_qualifiedAccountBalances",
+      "blockViewer_blockByTransactionHash",
+      "blockViewer_blocksByHash",
+      "blockViewer_blocksByNumber",
+      "blockViewer_blocksByStep",
+      "blockViewer_currentBlock",
+      "blockViewer_payloadsByHash",
+      "dataLakeViewer_get",
+      "dataLakeViewer_next",
+      "finalizationViewer_head",
+      "mempoolRunner_submitBlocks",
+      "mempoolRunner_submitTransactions",
+      "mempoolViewer_pendingBlocks",
+      "mempoolViewer_pendingTransactionHashes",
+      "mempoolViewer_pendingTransactions",
+      "networkStakeViewer_active",
+      "networkStakingStepRewardsByPositionViewer_allocationsForStep",
+      "networkStakingStepRewardsByPositionViewer_bonus",
+      "networkStakingStepRewardsByPositionViewer_claimed",
+      "networkStakingStepRewardsByPositionViewer_earned",
+      "networkStakingStepRewardsByPositionViewer_total",
+      "networkStakingStepRewardsByPositionViewer_totalForPosition",
+      "networkStakingStepRewardsByPositionViewer_totalForStep",
+      "networkStakingStepRewardsByPositionViewer_totalForStepForPosition",
+      "networkStakingStepRewardsByPositionViewer_unclaimed",
+      "networkStakingStepRewardsByStakerViewer_bonus",
+      "networkStakingStepRewardsByStakerViewer_claimed",
+      "networkStakingStepRewardsByStakerViewer_earned",
+      "networkStakingStepRewardsByStakerViewer_total",
+      "networkStakingStepRewardsByStakerViewer_unclaimed",
+      "networkStakingStepRewardsByStepViewer_bonus",
+      "networkStakingStepRewardsByStepViewer_claimed",
+      "networkStakingStepRewardsByStepViewer_earned",
+      "networkStakingStepRewardsByStepViewer_total",
+      "networkStakingStepRewardsByStepViewer_unclaimed",
+      "networkStakingStepRewardsTotalViewer_bonus",
+      "networkStakingStepRewardsTotalViewer_claimed",
+      "networkStakingStepRewardsTotalViewer_earned",
+      "networkStakingStepRewardsTotalViewer_total",
+      "networkStakingStepRewardsTotalViewer_unclaimed",
+      "stakeTotalsViewer_active",
+      "stakeTotalsViewer_activeByStaked",
+      "stakeTotalsViewer_activeByStaker",
+      "stakeTotalsViewer_pending",
+      "stakeTotalsViewer_pendingByStaker",
+      "stakeTotalsViewer_withdrawn",
+      "stakeTotalsViewer_withdrawnByStaker",
+      "stakeViewer_minWithdrawalBlocks",
+      "stakeViewer_rewardsContract",
+      "stakeViewer_stakeById",
+      "stakeViewer_stakeByStaker",
+      "stakeViewer_stakesByStaked",
+      "stakeViewer_stakesByStaker",
+      "stakeViewer_stakingTokenAddress",
+      "timeSyncViewer_convertTime",
+      "timeSyncViewer_currentTime",
+      "timeSyncViewer_currentTimeAndHash",
+      "timeSyncViewer_currentTimePayload",
+      "transactionViewer_byHash"
+    ],
+    "wallet": [
+      "xyoPermissions_getPermissions",
+      "xyoPermissions_requestPermissions",
+      "xyoPermissions_revokePermissions",
+      "xyoSigner_address",
+      "xyoSigner_coSign",
+      "xyoSigner_sign",
+      "xyoSigner_signJwt",
+      "xyoWalletSigning_findSigningRequests",
+      "xyoWalletSigning_signTransaction",
+      "xyoWalletSigning_signingOutcome"
+    ],
+    "xyo": [
+      "xyoRunner_broadcastTransaction",
+      "xyoViewer_blockByTransactionHash",
+      "xyoViewer_blocksByHash",
+      "xyoViewer_blocksByNumber",
+      "xyoViewer_blocksByStep",
+      "xyoViewer_currentBlock",
+      "xyoViewer_forkHistory",
+      "xyoViewer_networkStakeStepRewardAddressHistory",
+      "xyoViewer_networkStakeStepRewardAddressReward",
+      "xyoViewer_networkStakeStepRewardAddressShare",
+      "xyoViewer_networkStakeStepRewardAllocationsForStep",
+      "xyoViewer_networkStakeStepRewardClaimedByAddress",
+      "xyoViewer_networkStakeStepRewardForPosition",
+      "xyoViewer_networkStakeStepRewardForStep",
+      "xyoViewer_networkStakeStepRewardForStepForPosition",
+      "xyoViewer_networkStakeStepRewardPoolRewards",
+      "xyoViewer_networkStakeStepRewardPoolShares",
+      "xyoViewer_networkStakeStepRewardPositionWeight",
+      "xyoViewer_networkStakeStepRewardPotentialPositionLoss",
+      "xyoViewer_networkStakeStepRewardRandomizer",
+      "xyoViewer_networkStakeStepRewardStakerCount",
+      "xyoViewer_networkStakeStepRewardUnclaimedByAddress",
+      "xyoViewer_networkStakeStepRewardWeightForAddress",
+      "xyoViewer_networkStakeStepRewardsForPosition",
+      "xyoViewer_networkStakeStepRewardsForRange",
+      "xyoViewer_networkStakeStepRewardsForStepLevel",
+      "xyoViewer_payloadsByHash",
+      "xyoViewer_stakeById",
+      "xyoViewer_stakeByStaker",
+      "xyoViewer_stakesByStaked",
+      "xyoViewer_stakesByStaker",
+      "xyoViewer_transactionByBlockHashAndIndex",
+      "xyoViewer_transactionByBlockNumberAndIndex",
+      "xyoViewer_transactionByHash"
+    ],
+    "unqualified": [
+      "positionCount",
+      "positions",
+      "randomizer",
+      "stake",
+      "stakerCount",
+      "stakers",
+      "weight"
+    ],
+    "compatibility_only": [
+      "blockRewardViewer_allowedRewardForBlock",
+      "forkViewer_forkHistory",
+      "networkStakeStepRewardsViewer_byPosition",
+      "networkStakeStepRewardsViewer_byStaker",
+      "networkStakeStepRewardsViewer_byStep",
+      "networkStakeStepRewardsViewer_total",
+      "stakeRunner_addStake",
+      "stakeRunner_removeStake",
+      "stakeRunner_withdrawStake",
+      "stepViewer_positionCount",
+      "stepViewer_positions",
+      "stepViewer_randomizer",
+      "stepViewer_stake",
+      "stepViewer_stakerCount",
+      "stepViewer_stakers",
+      "stepViewer_weight",
+      "transactionViewer_transactionByBlockHashAndIndex",
+      "transactionViewer_transactionByBlockNumberAndIndex",
+      "transactionViewer_transactionByHash",
+      "transferBalanceViewer_transferBalance",
+      "transferBalanceViewer_transferBalanceHistory",
+      "transferBalanceViewer_transferBalances",
+      "transferBalanceViewer_transferPairBalance",
+      "transferBalanceViewer_transferPairBalanceHistory",
+      "transferBalanceViewer_transferPairBalances"
+    ]
+  },
+  "qualified_account_balances": [
+    {
+      "wire_atto": "00",
+      "decimal_atto": "0"
+    },
+    {
+      "wire_atto": "10",
+      "decimal_atto": "16"
+    },
+    {
+      "wire_atto": "ff",
+      "decimal_atto": "255"
+    },
+    {
+      "wire_atto": "52b7d2dcc80cd2e3ffffff",
+      "decimal_atto": "99999999999999999999999999"
+    },
+    {
+      "wire_atto": "99999999999999999999999999",
+      "decimal_atto": "12169445762191002254368350771609"
+    }
+  ],
+  "envelopes": [
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "method": "echo",
+        "params": [
+          "ok"
+        ],
+        "id": 0
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "result": "ok",
+        "id": 0
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "method": "echo",
+        "params": [
+          "ok"
+        ],
+        "id": null
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "result": "ok",
+        "id": null
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "method": "echo",
+        "params": [
+          "ok"
+        ]
+      },
+      "response": null
+    },
+    {
+      "request": [
+        {
+          "jsonrpc": "2.0",
+          "method": "echo",
+          "params": [
+            "ok"
+          ]
+        },
+        {
+          "jsonrpc": "2.0",
+          "method": "echo",
+          "params": [
+            "ok"
+          ],
+          "id": 0
+        }
+      ],
+      "response": [
+        {
+          "jsonrpc": "2.0",
+          "result": "ok",
+          "id": 0
+        }
+      ]
+    },
+    {
+      "request": [
+        {
+          "jsonrpc": "2.0",
+          "method": "echo",
+          "params": [
+            "ok"
+          ]
+        },
+        {
+          "jsonrpc": "2.0",
+          "method": "echo",
+          "params": [
+            "ok"
+          ]
+        }
+      ],
+      "response": null
+    },
+    {
+      "request": [],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": null,
+        "error": {
+          "code": -32600,
+          "message": "Invalid Request"
+        }
+      }
+    }
   ]
 }

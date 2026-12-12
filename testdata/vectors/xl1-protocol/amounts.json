@@ -157,5 +157,35 @@
       "short_string": "1,234.0",
       "short_string_no_grouping": "1234.0"
     }
+  ],
+  "parsing": [
+    {
+      "input": "10",
+      "decimal_atto": "10"
+    },
+    {
+      "input": "0x10",
+      "decimal_atto": "16"
+    },
+    {
+      "input": "9007199254740993",
+      "decimal_atto": "9007199254740993"
+    },
+    {
+      "input": "-1",
+      "expected_error": true
+    },
+    {
+      "input": "1.5",
+      "expected_error": true
+    },
+    {
+      "input": "xyz",
+      "expected_error": true
+    },
+    {
+      "input": "0x",
+      "expected_error": true
+    }
   ]
 }

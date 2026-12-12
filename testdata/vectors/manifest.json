@@ -20,9 +20,9 @@
           "url": "https://vectors.protocol.xyo.network/vectors/xyo-protocol/accounts.json",
           "description": "Classical secp256k1 account key derivation, Keccak-256 20-byte addresses, deterministic RFC 6979 low-S 64-byte compact signatures, XYO Yellow Paper §8.1.1/§8.1.3 verification tuples, and high-S malleability rejection vectors.",
           "schema_version": "1.0.0",
-          "vector_count": 20,
-          "bytes": 11473,
-          "sha256": "83635e94bd9a8bf76bbdd20573d33f1f55d8fa3889246584badbc135d180a2f4"
+          "vector_count": 21,
+          "bytes": 11870,
+          "sha256": "3246b8f593b4484b217f70c9dd9d792e3e391ddf9c614f38c2b04a42590c858d"
         },
         {
           "id": "boundwitnesses",
@@ -43,8 +43,8 @@
           "description": "JS-conformant canonical JSON serialization & SHA-256 hashing vectors: all 35 cross-SDK payload hash cases (including ECMAScript 1e-6/1e-7 float boundary cases), Yellow Paper §8.2.1 & §8.3.2 vectors, UTF-16 code-unit ordering, 2^63 float & -0.0, and radix-1000 $version root-vs-data hash separation.",
           "schema_version": "1.0.0",
           "vector_count": 55,
-          "bytes": 17189,
-          "sha256": "c3fc3f5eeaf644c48adcea29d61594128a62ad04ec0f392a1c1b1930151bd4cf"
+          "bytes": 17261,
+          "sha256": "08bd8aec2913bc5befa44ea33bb606246cf58105a10ea675b3ccf6fdd351ec5c"
         },
         {
           "id": "post-quantum",
@@ -54,8 +54,8 @@
           "description": "NIST FIPS 204 ACVP ML-DSA-65 deterministic key generation, Bech32m 'qm65' quant address encoding/decoding, official BIP-85 HMAC-SHA512 entropy vectors, and cross-SDK QuantHDWallet derivation addresses.",
           "schema_version": "1.0.0",
           "vector_count": 8,
-          "bytes": 2510,
-          "sha256": "3501aefbda69cbb3847d67f81b1a1e12ff300b95893af0a8e8c86913af8450b1"
+          "bytes": 2603,
+          "sha256": "64c86a41985cc7481dcb600234c2286eedca1f417f9f9b8912a26978755b9107"
         },
         {
           "id": "sequences-and-huri",
@@ -64,9 +64,9 @@
           "url": "https://vectors.protocol.xyo.network/vectors/xyo-protocol/sequences-and-huri.json",
           "description": "LocalSequence (32 hex) and QualifiedSequence (72 hex) encoding/ordering, schema naming rules, and HURI parsing vectors.",
           "schema_version": "1.0.0",
-          "vector_count": 20,
-          "bytes": 2530,
-          "sha256": "2743d4de53097c5ef6b7e0bccf41b1ea61a79ac6e2ec5e67d9d751cb21e3504e"
+          "vector_count": 33,
+          "bytes": 3002,
+          "sha256": "1695917bb2a3b327a8c75d09505a6eb3c4b691d6d820ad8a59a4a74c6aa6d5e2"
         },
         {
           "id": "wallets",
@@ -81,7 +81,7 @@
         }
       ],
       "manifest_path": "/vectors/xyo-protocol/manifest.json",
-      "manifest_sha256": "f2ed4bbd72120265e35f2ab7d943af5273ad46ae1ba2082d5d159a0b4b4fed2e"
+      "manifest_sha256": "62c5ff182ecd8734f62bb8a919db33429e5f406c9bcce281cb33f1a67df9e356"
     },
     {
       "schema_version": "1.0.0",
@@ -97,9 +97,9 @@
           "url": "https://vectors.protocol.xl1.network/vectors/xl1-protocol/amounts.json",
           "description": "XL1 arbitrary-precision denomination conversions (AttoXL1 through XL1), ShiftedBigInt formatting rules, and string parsing edge cases.",
           "schema_version": "1.0.0",
-          "vector_count": 16,
-          "bytes": 3548,
-          "sha256": "d21e092f8d9874add5877ce292dc1b35fd7c0b2a5daf7821e8cf8b4b1331d8b8"
+          "vector_count": 23,
+          "bytes": 4034,
+          "sha256": "9dd8d202ec9a95d028bf4cda33d2338c327fead6a8c194d8db2e7bfa81d3543a"
         },
         {
           "id": "transactions-and-blocks",
@@ -108,57 +108,57 @@
           "url": "https://vectors.protocol.xl1.network/vectors/xl1-protocol/transactions-and-blocks.json",
           "description": "Deterministic XL1 TransactionBoundWitness (HydratedTransaction wire 2-tuple, bare-hex fees, elevate|<hash> script), BlockBoundWitness (HydratedBlock wire 2-tuple), XL1BlockRange parsing, and StepSizes constants.",
           "schema_version": "1.0.0",
-          "vector_count": 14,
-          "bytes": 3772,
-          "sha256": "27ccb4f7b00d675342e3ccbbc302b907067166c07e44a5df3d5fc39f91ff9ce0"
+          "vector_count": 16,
+          "bytes": 3803,
+          "sha256": "9733c46ac2eb143901b41881db465d5f8ba1b8b6e8c30ae96d4d4c5f93594880"
         }
       ],
       "manifest_path": "/vectors/xl1-protocol/manifest.json",
-      "manifest_sha256": "d2f37d9cd9a2d593322811f25a7a8bd8943208478fd745b315e9d525f004b5ea"
+      "manifest_sha256": "ef7ddb24defb738ed4fdf8bea34e506e730f2eae50eb6d3fbbd7c3fcb51b5f26"
     },
     {
       "schema_version": "1.0.0",
       "group": "xyo-client",
       "title": "XYO Client SDK",
       "primary_domain": "https://vectors.protocol.xyo.network",
-      "description": "Shared client-layer vectors for canonical QuerySchemas, Archivist cursor pagination semantics, and deterministic multi-node test mnemonics.",
+      "description": "Shared client-layer vectors for JavaScript core queries and client extensions, Archivist cursor pagination semantics, and deterministic multi-node test mnemonics.",
       "files": [
         {
           "id": "module-queries",
           "filename": "module-queries.json",
           "path": "/vectors/xyo-client/module-queries.json",
           "url": "https://vectors.protocol.xyo.network/vectors/xyo-client/module-queries.json",
-          "description": "Shared XYO Client SDK vectors: canonical 27 QuerySchemas, Archivist 'next' cursor pagination semantics, and deterministic client test mnemonics.",
+          "description": "XYO module query compatibility catalog, JavaScript core queries, client extensions, Archivist cursor pagination and deterministic test mnemonics.",
           "schema_version": "1.0.0",
-          "vector_count": 35,
-          "bytes": 2643,
-          "sha256": "66ed8ac962765cf16d8ff96104b46f5bc7ae8fbe044b7c2571680d80474a7419"
+          "vector_count": 36,
+          "bytes": 3871,
+          "sha256": "0b96db855cb411cc69ebd64d20d9139284a602e1966563a74d9205be0cd1f99d"
         }
       ],
       "manifest_path": "/vectors/xyo-client/manifest.json",
-      "manifest_sha256": "3bc41fb3cb7709a1428c4a159f2a8560d25dabdb442cdfd1dfb3a1d2a38a05ad"
+      "manifest_sha256": "4705cb0312a20a5d0374d0040329ec55c035394d0e1fd224e2f1ccc5f3de0c22"
     },
     {
       "schema_version": "1.0.0",
       "group": "xl1-client",
       "title": "XL1 Client SDK",
       "primary_domain": "https://vectors.protocol.xl1.network",
-      "description": "Shared XL1 JSON-RPC 2.0 wire contract vectors, standard RPC method catalogs, and >2^53 precision balance values.",
+      "description": "Shared XL1 JSON-RPC 2.0 wire contract vectors, SDK-specific RPC catalogs, and >2^53 precision balance values.",
       "files": [
         {
           "id": "rpc-methods",
           "filename": "rpc-methods.json",
           "path": "/vectors/xl1-client/rpc-methods.json",
           "url": "https://vectors.protocol.xl1.network/vectors/xl1-client/rpc-methods.json",
-          "description": "Shared XL1 Client JSON-RPC 2.0 wire contract vectors: standard RPC method catalog, error codes, id=0/id=null/notification/batch handling, and >2^53 arbitrary-precision balance preservation.",
+          "description": "Qualified balance wire values, JavaScript RPC schema keys, compatibility method catalog, JSON-RPC errors, IDs, notifications and batches.",
           "schema_version": "1.0.0",
-          "vector_count": 80,
-          "bytes": 3901,
-          "sha256": "0b91eb3b9a00bd14dacd5ce722b15c765fffa90b4800bf9b1ba8c36459f0152a"
+          "vector_count": 92,
+          "bytes": 12023,
+          "sha256": "feb3c25c56c4bf3c33db4114ba7040d444875486d567c1df7b4388917ec86b7d"
         }
       ],
       "manifest_path": "/vectors/xl1-client/manifest.json",
-      "manifest_sha256": "d6702c0584330e0a12ca061745bc9beec290d9f715fa5fceb1840d69d898f63e"
+      "manifest_sha256": "ca24466e696fcc183c31793f1e1d4881f06393fc484ef51d00596b406eea0fa3"
     }
   ],
   "compat": {

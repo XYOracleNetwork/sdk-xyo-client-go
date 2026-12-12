@@ -232,7 +232,9 @@
       "id": "ios-boundwitness-meta-epoch1",
       "raw_json": "{\"$epoch1\":\"1234567890\",\"$meta\":{\"client\":\"ios\",\"signatures\":[\"fad86c98252b937a65be61f2307ce6d427a08425b4aee1c90fea0b446e9c862f46b6a36fea69450f83dadf9a2409c4f9ddc2e39a3dc222ae06f81b19eb2a17e6\"]},\"addresses\":[\"e3b3bb3cdc49e13f9ac5f48d52915368de43afec\"],\"payload_hashes\":[\"c915c56dd93b5e0db509d1a63ca540cfb211e11f03039b05e19712267bb8b6db\"],\"payload_schemas\":[\"network.xyo.test\"],\"previous_hashes\":[null],\"schema\":\"network.xyo.boundwitness\"}",
       "data_hash": "6f731b3956114fd0d18820dbbe1116f9e36dc8d803b0bb049302f7109037468f",
-      "hash": "6dc6e662a75fad55451d5a488f5687f90a93174c17359404945b392a37f70e07"
+      "hash": "6dc6e662a75fad55451d5a488f5687f90a93174c17359404945b392a37f70e07",
+      "scope": "hash-only",
+      "expected_signature_valid": false
     },
     {
       "id": "kotlin-boundwitness-meta",
@@ -282,7 +284,7 @@
     },
     {
       "id": "big-float-2pow63-and-neg-zero",
-      "raw_json": "{\"big\":9223372036854776000,\"negZero\":0,\"flag\":true,\"schema\":\"network.xyo.test\"}",
+      "raw_json": "{\"big\":9223372036854776000,\"negZero\":-0.0,\"flag\":true,\"schema\":\"network.xyo.test\"}",
       "canonical_all_meta": "{\"big\":9223372036854776000,\"flag\":true,\"negZero\":0,\"schema\":\"network.xyo.test\"}",
       "hash": "6e78d67145f2ecb65522222b1137d4e47dd9a1c91f0622b22a27822ab4691d74",
       "data_hash": "6e78d67145f2ecb65522222b1137d4e47dd9a1c91f0622b22a27822ab4691d74"
