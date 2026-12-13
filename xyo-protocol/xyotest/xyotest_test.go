@@ -102,9 +102,16 @@ func TestAlgorithmHelpersAndDualModeIdentities(t *testing.T) {
 }
 
 func TestVectorLoaderVerifierAndDownloader(t *testing.T) {
+	t.Setenv(xyotest.VectorsDirEnv, "")
 	root, err := xyotest.ResolveVectorsRoot()
 	if err != nil {
 		t.Fatalf("ResolveVectorsRoot: %v", err)
+	}
+	wantDefault := filepath.Join(xyotest.RepoRoot(), "testdata", "vectors")
+	if _, cacheErr := os.Stat(filepath.Join(xyotest.RepoRoot(), ".cache", "test-vectors", "manifest.json")); os.IsNotExist(cacheErr) {
+		if root != wantDefault {
+			t.Fatalf("ResolveVectorsRoot should prefer repo testdata/vectors over sibling checkout: got %q, want %q", root, wantDefault)
+		}
 	}
 	manifest, err := xyotest.VerifyVectorsDirectory(root)
 	if err != nil {

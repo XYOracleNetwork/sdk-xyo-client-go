@@ -108,8 +108,8 @@ func RepoRoot() string {
 // ResolveVectorsRoot locates the shared test vectors root directory containing manifest.json:
 //  1. XYO_TEST_VECTORS_DIR environment variable (if set)
 //  2. Local cache directory <repo>/.cache/test-vectors
-//  3. Sibling ../web-vectors.protocol-astro/public/vectors (or legacy ../sdk-xyo-client-test-vectors/public/vectors) checkout
-//  4. Synced offline fallback <repo>/testdata/vectors
+//  3. Synced repository fixtures <repo>/testdata/vectors
+//  4. Sibling ../web-vectors.protocol-astro/public/vectors (or legacy ../sdk-xyo-client-test-vectors/public/vectors) checkout
 func ResolveVectorsRoot() (string, error) {
 	if envDir := strings.TrimSpace(os.Getenv(VectorsDirEnv)); envDir != "" {
 		abs, err := filepath.Abs(envDir)
@@ -125,16 +125,16 @@ func ResolveVectorsRoot() (string, error) {
 	repo := RepoRoot()
 	candidates := []string{
 		filepath.Join(repo, ".cache", "test-vectors"),
+		filepath.Join(repo, "testdata", "vectors"),
 		filepath.Join(filepath.Dir(repo), "web-vectors.protocol-astro", "public", "vectors"),
 		filepath.Join(filepath.Dir(repo), "sdk-xyo-client-test-vectors", "public", "vectors"),
-		filepath.Join(repo, "testdata", "vectors"),
 	}
 	for _, c := range candidates {
 		if fileExists(filepath.Join(c, "manifest.json")) {
 			return c, nil
 		}
 	}
-	return "", errors.New("unable to locate shared test vectors (checked .cache/test-vectors, ../web-vectors.protocol-astro/public/vectors, and testdata/vectors)")
+	return "", errors.New("unable to locate shared test vectors (checked .cache/test-vectors, testdata/vectors, and ../web-vectors.protocol-astro/public/vectors)")
 }
 
 func sha256File(path string) (string, error) {
