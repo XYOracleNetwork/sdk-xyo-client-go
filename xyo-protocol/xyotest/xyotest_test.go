@@ -103,15 +103,14 @@ func TestAlgorithmHelpersAndDualModeIdentities(t *testing.T) {
 
 func TestVectorLoaderVerifierAndDownloader(t *testing.T) {
 	t.Setenv(xyotest.VectorsDirEnv, "")
+	t.Setenv(xyotest.VectorsRefreshEnv, "")
 	root, err := xyotest.ResolveVectorsRoot()
 	if err != nil {
 		t.Fatalf("ResolveVectorsRoot: %v", err)
 	}
-	wantDefault := filepath.Join(xyotest.RepoRoot(), "testdata", "vectors")
-	if _, cacheErr := os.Stat(filepath.Join(xyotest.RepoRoot(), ".cache", "test-vectors", "manifest.json")); os.IsNotExist(cacheErr) {
-		if root != wantDefault {
-			t.Fatalf("ResolveVectorsRoot should prefer repo testdata/vectors over sibling checkout: got %q, want %q", root, wantDefault)
-		}
+	wantCache := xyotest.DefaultVectorsCacheDir()
+	if root != wantCache {
+		t.Fatalf("ResolveVectorsRoot should resolve to untracked local cache: got %q, want %q", root, wantCache)
 	}
 	manifest, err := xyotest.VerifyVectorsDirectory(root)
 	if err != nil {
@@ -120,6 +119,25 @@ func TestVectorLoaderVerifierAndDownloader(t *testing.T) {
 	if len(manifest.Groups) != 4 {
 		t.Fatalf("expected 4 groups, got %d", len(manifest.Groups))
 	}
+
+	// Offline fallback: pre-populated verified isolated cache still resolves when remote URL is unreachable
+	isolatedCache := filepath.Join(t.TempDir(), "offline-cache")
+	if _, err := xyotest.CopyVectorsDirectory(root, isolatedCache); err != nil {
+		t.Fatalf("seed isolated cache: %v", err)
+	}
+	_ = os.Remove(filepath.Join(isolatedCache, ".last_checked"))
+	t.Setenv(xyotest.VectorsCacheDirEnv, isolatedCache)
+	t.Setenv(xyotest.VectorsURLEnv, "http://127.0.0.1:1/unreachable")
+	if gotOffline, err := xyotest.ResolveVectorsRoot(); err != nil || gotOffline != isolatedCache {
+		t.Fatalf("offline fallback to verified cache failed: got %q err=%v", gotOffline, err)
+	}
+	// Cold cache with unreachable URL returns an error
+	t.Setenv(xyotest.VectorsCacheDirEnv, filepath.Join(t.TempDir(), "cold-cache"))
+	if _, err := xyotest.ResolveVectorsRoot(); err == nil {
+		t.Fatal("expected error when cold cache cannot reach remote registry")
+	}
+	t.Setenv(xyotest.VectorsCacheDirEnv, "")
+	t.Setenv(xyotest.VectorsURLEnv, "")
 
 	// Env override valid & invalid
 	t.Setenv(xyotest.VectorsDirEnv, root)
@@ -135,7 +153,7 @@ func TestVectorLoaderVerifierAndDownloader(t *testing.T) {
 	}
 	t.Setenv(xyotest.VectorsDirEnv, "")
 
-	// CopyVectorsDirectory + DownloadVectorsToCache via in-memory http.FileServer
+	// CopyVectorsDirectory + DownloadVectorsToCache via in-memory http.FileServer (cold + overwrite)
 	dstCopy := filepath.Join(t.TempDir(), "copied")
 	if _, err := xyotest.CopyVectorsDirectory(root, dstCopy); err != nil {
 		t.Fatalf("CopyVectorsDirectory: %v", err)
@@ -151,6 +169,10 @@ func TestVectorLoaderVerifierAndDownloader(t *testing.T) {
 	}
 	if len(dlManifest.Groups) != 4 {
 		t.Fatalf("expected 4 downloaded groups, got %d", len(dlManifest.Groups))
+	}
+	// Atomic swap over an existing cache directory
+	if _, err := xyotest.DownloadVectorsToCache(dstDownload, "https://vectors.local/vectors", client); err != nil {
+		t.Fatalf("DownloadVectorsToCache overwrite: %v", err)
 	}
 
 	// Unsupported scheme rejected

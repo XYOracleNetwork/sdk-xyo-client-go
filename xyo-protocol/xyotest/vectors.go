@@ -1,6 +1,7 @@
 package xyotest
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -12,17 +13,30 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
 const (
 	// DefaultVectorsBaseURL is the public HTTPS registry for shared XYO & XL1 test vectors.
 	DefaultVectorsBaseURL = "https://vectors.protocol.xyo.network/vectors"
-	// VectorsDirEnv overrides the resolved local shared test vectors root directory.
+	// VectorsDirEnv overrides the resolved local shared test vectors root directory directly (no network).
 	VectorsDirEnv = "XYO_TEST_VECTORS_DIR"
-	// VectorsURLEnv overrides the remote base URL used by DownloadVectorsToCache.
+	// VectorsCacheDirEnv overrides the local untracked cache directory (default: <repo>/.cache/test-vectors).
+	VectorsCacheDirEnv = "XYO_TEST_VECTORS_CACHE_DIR"
+	// VectorsURLEnv overrides the remote base URL used when fetching vectors into the local cache.
 	VectorsURLEnv = "XYO_TEST_VECTORS_URL"
+	// VectorsRefreshEnv forces a fresh download from the remote registry when set to 1/true/yes.
+	VectorsRefreshEnv = "XYO_TEST_VECTORS_REFRESH"
+
+	lastCheckedMarkerName      = ".last_checked"
+	defaultManifestCheckWindow = 15 * time.Second
+	defaultLockAcquireTimeout  = 30 * time.Second
+	defaultStaleLockAge        = 2 * time.Minute
+	defaultHTTPRequestTimeout  = 15 * time.Second
 )
+
+var vectorsResolveMu sync.Mutex
 
 // VectorFileEntry describes a single JSON vector file listed in a manifest.
 type VectorFileEntry struct {
@@ -79,6 +93,26 @@ func dirExists(p string) bool {
 	return err == nil && info.IsDir()
 }
 
+func isTruthyEnv(key string) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
+}
+
+func effectiveVectorsBaseURL(baseURL string) string {
+	effective := strings.TrimSpace(baseURL)
+	if effective == "" {
+		effective = strings.TrimSpace(os.Getenv(VectorsURLEnv))
+	}
+	if effective == "" {
+		effective = DefaultVectorsBaseURL
+	}
+	return strings.TrimRight(effective, "/")
+}
+
 // RepoRoot walks up from this source file (and cwd as fallback) to locate the workspace root.
 func RepoRoot() string {
 	var starts []string
@@ -91,7 +125,20 @@ func RepoRoot() string {
 	for _, start := range starts {
 		cur := start
 		for {
-			if fileExists(filepath.Join(cur, "go.work")) || dirExists(filepath.Join(cur, "testdata", "vectors")) {
+			if fileExists(filepath.Join(cur, "go.work")) || dirExists(filepath.Join(cur, ".git")) {
+				return cur
+			}
+			parent := filepath.Dir(cur)
+			if parent == cur {
+				break
+			}
+			cur = parent
+		}
+	}
+	for _, start := range starts {
+		cur := start
+		for {
+			if fileExists(filepath.Join(cur, "go.mod")) {
 				return cur
 			}
 			parent := filepath.Dir(cur)
@@ -105,11 +152,62 @@ func RepoRoot() string {
 	return wd
 }
 
-// ResolveVectorsRoot locates the shared test vectors root directory containing manifest.json:
-//  1. XYO_TEST_VECTORS_DIR environment variable (if set)
-//  2. Local cache directory <repo>/.cache/test-vectors
-//  3. Synced repository fixtures <repo>/testdata/vectors
-//  4. Sibling ../web-vectors.protocol-astro/public/vectors (or legacy ../sdk-xyo-client-test-vectors/public/vectors) checkout
+// DefaultVectorsCacheDir returns the untracked local cache directory for fetched test vectors
+// ($XYO_TEST_VECTORS_CACHE_DIR if set, otherwise <repo>/.cache/test-vectors).
+func DefaultVectorsCacheDir() string {
+	if envCache := strings.TrimSpace(os.Getenv(VectorsCacheDirEnv)); envCache != "" {
+		if abs, err := filepath.Abs(envCache); err == nil {
+			return abs
+		}
+		return envCache
+	}
+	return filepath.Join(RepoRoot(), ".cache", "test-vectors")
+}
+
+func cacheCheckedRecently(cacheDir string) bool {
+	info, err := os.Stat(filepath.Join(cacheDir, lastCheckedMarkerName))
+	if err != nil {
+		return false
+	}
+	return time.Since(info.ModTime()) < defaultManifestCheckWindow
+}
+
+func touchLastChecked(cacheDir string) {
+	p := filepath.Join(cacheDir, lastCheckedMarkerName)
+	now := time.Now().UTC()
+	_ = os.WriteFile(p, []byte(now.Format(time.RFC3339Nano)+"\n"), 0o644)
+}
+
+func acquireDirLock(lockDir string) (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(lockDir), 0o755); err != nil {
+		return nil, err
+	}
+	deadline := time.Now().Add(defaultLockAcquireTimeout)
+	for {
+		err := os.Mkdir(lockDir, 0o755)
+		if err == nil {
+			return func() { _ = os.RemoveAll(lockDir) }, nil
+		}
+		if !errors.Is(err, os.ErrExist) {
+			return nil, err
+		}
+		if info, statErr := os.Stat(lockDir); statErr == nil && time.Since(info.ModTime()) > defaultStaleLockAge {
+			_ = os.RemoveAll(lockDir)
+			continue
+		}
+		if time.Now().After(deadline) {
+			return nil, fmt.Errorf("timed out waiting for vectors cache lock %s", lockDir)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// ResolveVectorsRoot locates the shared test vectors directory containing manifest.json:
+//  1. XYO_TEST_VECTORS_DIR environment variable (if set, used directly with no network access)
+//  2. Untracked local cache directory (<repo>/.cache/test-vectors or XYO_TEST_VECTORS_CACHE_DIR),
+//     automatically fetched and SHA-256 verified from https://vectors.protocol.xyo.network/vectors
+//     (or XYO_TEST_VECTORS_URL) when missing, stale, or when remote manifest.json changes.
+//     If offline and an already-verified local cache exists, it is reused gracefully.
 func ResolveVectorsRoot() (string, error) {
 	if envDir := strings.TrimSpace(os.Getenv(VectorsDirEnv)); envDir != "" {
 		abs, err := filepath.Abs(envDir)
@@ -122,19 +220,58 @@ func ResolveVectorsRoot() (string, error) {
 		return "", fmt.Errorf("%s=%q does not contain manifest.json", VectorsDirEnv, envDir)
 	}
 
-	repo := RepoRoot()
-	candidates := []string{
-		filepath.Join(repo, ".cache", "test-vectors"),
-		filepath.Join(repo, "testdata", "vectors"),
-		filepath.Join(filepath.Dir(repo), "web-vectors.protocol-astro", "public", "vectors"),
-		filepath.Join(filepath.Dir(repo), "sdk-xyo-client-test-vectors", "public", "vectors"),
-	}
-	for _, c := range candidates {
-		if fileExists(filepath.Join(c, "manifest.json")) {
-			return c, nil
+	cacheDir := DefaultVectorsCacheDir()
+	forceRefresh := isTruthyEnv(VectorsRefreshEnv)
+
+	if !forceRefresh && cacheCheckedRecently(cacheDir) {
+		if _, err := VerifyVectorsDirectory(cacheDir); err == nil {
+			return cacheDir, nil
 		}
 	}
-	return "", errors.New("unable to locate shared test vectors (checked .cache/test-vectors, testdata/vectors, and ../web-vectors.protocol-astro/public/vectors)")
+
+	vectorsResolveMu.Lock()
+	defer vectorsResolveMu.Unlock()
+
+	release, err := acquireDirLock(cacheDir + ".lock")
+	if err != nil {
+		return "", err
+	}
+	defer release()
+
+	if !forceRefresh && cacheCheckedRecently(cacheDir) {
+		if _, err := VerifyVectorsDirectory(cacheDir); err == nil {
+			return cacheDir, nil
+		}
+	}
+
+	_, verifyErr := VerifyVectorsDirectory(cacheDir)
+	localValid := verifyErr == nil
+
+	baseURL := effectiveVectorsBaseURL("")
+	client := &http.Client{Timeout: defaultHTTPRequestTimeout}
+
+	remoteManifestBytes, fetchErr := fetchBytes(client, baseURL+"/manifest.json")
+	if fetchErr != nil {
+		if !forceRefresh && localValid {
+			return cacheDir, nil
+		}
+		return "", fmt.Errorf("fetch shared test vectors from %s into %s: %w", baseURL, cacheDir, fetchErr)
+	}
+
+	if !forceRefresh && localValid {
+		if localManifestBytes, readErr := os.ReadFile(filepath.Join(cacheDir, "manifest.json")); readErr == nil && bytes.Equal(localManifestBytes, remoteManifestBytes) {
+			touchLastChecked(cacheDir)
+			return cacheDir, nil
+		}
+	}
+
+	if _, err := downloadVectorsToCacheUnlocked(cacheDir, baseURL, client, remoteManifestBytes); err != nil {
+		if !forceRefresh && localValid {
+			return cacheDir, nil
+		}
+		return "", err
+	}
+	return cacheDir, nil
 }
 
 func sha256File(path string) (string, error) {
@@ -257,39 +394,82 @@ func sha256HexBytes(b []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// DownloadVectorsToCache downloads the root manifest and every listed vector file into cacheDir,
-// verifying every SHA-256 digest before returning the verified RootVectorManifest.
+func swapDirIntoPlace(stageDir, targetDir string) error {
+	cleanTarget := filepath.Clean(targetDir)
+	backupDir := ""
+	if _, err := os.Stat(cleanTarget); err == nil {
+		backupDir = fmt.Sprintf("%s.bak-%d", cleanTarget, time.Now().UnixNano())
+		if err := os.Rename(cleanTarget, backupDir); err != nil {
+			return err
+		}
+	}
+	if err := os.Rename(stageDir, cleanTarget); err != nil {
+		if backupDir != "" {
+			_ = os.Rename(backupDir, cleanTarget)
+		}
+		return err
+	}
+	if backupDir != "" {
+		_ = os.RemoveAll(backupDir)
+	}
+	return nil
+}
+
+// DownloadVectorsToCache downloads the root manifest and every listed vector file into a staging
+// directory, verifies every SHA-256 digest, and atomically swaps the verified tree into cacheDir.
 func DownloadVectorsToCache(cacheDir, baseURL string, client *http.Client) (*RootVectorManifest, error) {
-	effectiveBase := strings.TrimSpace(baseURL)
-	if effectiveBase == "" {
-		effectiveBase = strings.TrimSpace(os.Getenv(VectorsURLEnv))
-	}
-	if effectiveBase == "" {
-		effectiveBase = DefaultVectorsBaseURL
-	}
-	effectiveBase = strings.TrimRight(effectiveBase, "/")
-
-	if client == nil {
-		client = &http.Client{Timeout: 15 * time.Second}
-	}
-	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
-		return nil, err
-	}
-
-	rootBytes, err := fetchBytes(client, effectiveBase+"/manifest.json")
+	absCache, err := filepath.Abs(cacheDir)
 	if err != nil {
 		return nil, err
+	}
+	release, err := acquireDirLock(absCache + ".lock")
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return downloadVectorsToCacheUnlocked(absCache, baseURL, client, nil)
+}
+
+func downloadVectorsToCacheUnlocked(cacheDir, baseURL string, client *http.Client, prefetchedRoot []byte) (*RootVectorManifest, error) {
+	effectiveBase := effectiveVectorsBaseURL(baseURL)
+	if client == nil {
+		client = &http.Client{Timeout: defaultHTTPRequestTimeout}
+	}
+
+	rootBytes := prefetchedRoot
+	if len(rootBytes) == 0 {
+		var err error
+		rootBytes, err = fetchBytes(client, effectiveBase+"/manifest.json")
+		if err != nil {
+			return nil, err
+		}
 	}
 	var rootManifest RootVectorManifest
 	if err := json.Unmarshal(rootBytes, &rootManifest); err != nil {
 		return nil, fmt.Errorf("parse remote manifest.json: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(cacheDir, "manifest.json"), rootBytes, 0o644); err != nil {
+
+	parentDir := filepath.Dir(filepath.Clean(cacheDir))
+	if err := os.MkdirAll(parentDir, 0o755); err != nil {
+		return nil, err
+	}
+	stageDir, err := os.MkdirTemp(parentDir, ".test-vectors-stage-*")
+	if err != nil {
+		return nil, err
+	}
+	cleanupStage := true
+	defer func() {
+		if cleanupStage {
+			_ = os.RemoveAll(stageDir)
+		}
+	}()
+
+	if err := os.WriteFile(filepath.Join(stageDir, "manifest.json"), rootBytes, 0o644); err != nil {
 		return nil, err
 	}
 
 	for _, group := range rootManifest.Groups {
-		groupDir := filepath.Join(cacheDir, group.Group)
+		groupDir := filepath.Join(stageDir, group.Group)
 		if err := os.MkdirAll(groupDir, 0o755); err != nil {
 			return nil, err
 		}
@@ -318,7 +498,7 @@ func DownloadVectorsToCache(cacheDir, baseURL string, client *http.Client) (*Roo
 	}
 
 	if rootManifest.Compat != nil && rootManifest.Compat.Filename != "" {
-		compatDir := filepath.Join(cacheDir, "compat")
+		compatDir := filepath.Join(stageDir, "compat")
 		if err := os.MkdirAll(compatDir, 0o755); err != nil {
 			return nil, err
 		}
@@ -334,6 +514,15 @@ func DownloadVectorsToCache(cacheDir, baseURL string, client *http.Client) (*Roo
 		}
 	}
 
+	if _, err := VerifyVectorsDirectory(stageDir); err != nil {
+		return nil, err
+	}
+	touchLastChecked(stageDir)
+
+	if err := swapDirIntoPlace(stageDir, cacheDir); err != nil {
+		return nil, err
+	}
+	cleanupStage = false
 	return VerifyVectorsDirectory(cacheDir)
 }
 
@@ -379,5 +568,6 @@ func CopyVectorsDirectory(srcDir, dstDir string) (*RootVectorManifest, error) {
 			return nil, err
 		}
 	}
+	touchLastChecked(dstDir)
 	return VerifyVectorsDirectory(dstDir)
 }

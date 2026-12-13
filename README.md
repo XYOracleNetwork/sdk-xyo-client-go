@@ -190,16 +190,22 @@ fmt.Println("Submitted tx:", hashes)
 
 The [registry](https://vectors.protocol.xyo.network/) distinguishes client compatibility catalogs from JavaScript schema exports. Check endpoint support before using extensions or legacy aliases. Qualified account balance strings use hexadecimal even when they contain only digits. For example, `"10"` on the wire means 16 atto. Standalone amount strings still use decimal unless explicitly prefixed.
 
-Shared cross-SDK test vectors live in [`web-vectors.protocol-astro`](https://github.com/XYOracleNetwork/web-vectors.protocol-astro) (published at `https://vectors.protocol.xyo.network` and `https://vectors.protocol.xl1.network`), grouped into `xyo-protocol`, `xl1-protocol`, `xyo-client`, and `xl1-client` with SHA-256 manifests plus the unified `compat/jsCompatVectors.json` bundle. A synced offline fallback lives under [`testdata/vectors`](testdata/vectors).
+Shared cross-SDK test vectors live in [`web-vectors.protocol-astro`](https://github.com/XYOracleNetwork/web-vectors.protocol-astro) (published at `https://vectors.protocol.xyo.network` and `https://vectors.protocol.xl1.network`), grouped into `xyo-protocol`, `xl1-protocol`, `xyo-client`, and `xl1-client` with SHA-256 manifests plus the unified `compat/jsCompatVectors.json` bundle.
 
-Download and SHA-256 verify vectors into `.cache/test-vectors/`:
+Tests automatically fetch and SHA-256 verify vectors from `https://vectors.protocol.xyo.network/vectors` into the untracked local cache folder `.cache/test-vectors/` (gitignored), refreshing automatically whenever the remote `manifest.json` changes and falling back gracefully to an already-verified local cache when offline.
+
+You can also pre-fetch or override the vector source explicitly:
 
 ```sh
+# Pre-fetch and SHA-256 verify into .cache/test-vectors/
 go run ./cmd/fetch-test-vectors
-# Or copy & verify from a local sibling checkout:
-go run ./cmd/fetch-test-vectors --from-dir ../web-vectors.protocol-astro/public/vectors
-# Also refresh the offline fallback under testdata/vectors/:
-go run ./cmd/fetch-test-vectors --from-dir ../web-vectors.protocol-astro/public/vectors --sync-fallback
+
+# Force a fresh download during tests
+XYO_TEST_VECTORS_REFRESH=1 go test ./...
+
+# Point tests at a custom registry URL or local directory (no network)
+XYO_TEST_VECTORS_URL=https://vectors.protocol.xyo.network/vectors go test ./...
+XYO_TEST_VECTORS_DIR=/path/to/vectors go test ./...
 ```
 
 ## Building & Testing

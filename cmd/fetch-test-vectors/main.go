@@ -1,12 +1,12 @@
 // Command fetch-test-vectors downloads and SHA-256 verifies shared XYO & XL1 test vectors
-// into a local cache (or copies from a local web-vectors.protocol-astro checkout).
+// from https://vectors.protocol.xyo.network/vectors into the untracked local cache directory
+// (.cache/test-vectors by default).
 //
 // Usage:
 //
 //	go run ./cmd/fetch-test-vectors
 //	go run ./cmd/fetch-test-vectors --url https://vectors.protocol.xyo.network/vectors
 //	go run ./cmd/fetch-test-vectors --from-dir ../web-vectors.protocol-astro/public/vectors
-//	go run ./cmd/fetch-test-vectors --sync-fallback
 package main
 
 import (
@@ -19,11 +19,9 @@ import (
 )
 
 func main() {
-	repoRoot := xyotest.RepoRoot()
-	cacheDir := flag.String("cache-dir", filepath.Join(repoRoot, ".cache", "test-vectors"), "Destination local cache directory")
+	cacheDir := flag.String("cache-dir", xyotest.DefaultVectorsCacheDir(), "Destination local untracked cache directory")
 	baseURL := flag.String("url", "", "Remote base URL (default: $XYO_TEST_VECTORS_URL or "+xyotest.DefaultVectorsBaseURL+")")
-	fromDir := flag.String("from-dir", "", "Copy and verify from a local web-vectors.protocol-astro/public/vectors directory")
-	syncFallback := flag.Bool("sync-fallback", false, "Also copy verified vectors into testdata/vectors offline fallback")
+	fromDir := flag.String("from-dir", "", "Optional: copy and verify from a local vectors directory instead of downloading over HTTPS")
 	flag.Parse()
 
 	absCache, err := filepath.Abs(*cacheDir)
@@ -52,14 +50,5 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Printf("Downloaded & verified %d vector groups -> %s\n", len(manifest.Groups), absCache)
-	}
-
-	if *syncFallback {
-		fallbackDir := filepath.Join(repoRoot, "testdata", "vectors")
-		if _, err := xyotest.CopyVectorsDirectory(absCache, fallbackDir); err != nil {
-			fmt.Fprintf(os.Stderr, "sync fallback: %v\n", err)
-			os.Exit(1)
-		}
-		fmt.Printf("Synced offline fallback -> %s\n", fallbackDir)
 	}
 }

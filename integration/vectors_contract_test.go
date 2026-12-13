@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"path/filepath"
 	"testing"
 
 	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/xyotest"
@@ -28,12 +27,6 @@ func TestSharedVectorsManifestAndSHA256Integrity(t *testing.T) {
 		if len(manifest.Groups[i].Files) == 0 {
 			t.Errorf("group %q has no files", want)
 		}
-	}
-
-	// Verify offline fallback testdata/vectors is also intact
-	fallbackRoot := filepath.Join(xyotest.RepoRoot(), "testdata", "vectors")
-	if _, err := xyotest.VerifyVectorsDirectory(fallbackRoot); err != nil {
-		t.Fatalf("offline fallback testdata/vectors integrity failed: %v", err)
 	}
 
 	// Verify unified compat superset bundle contract

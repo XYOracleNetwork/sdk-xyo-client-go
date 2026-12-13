@@ -24,6 +24,9 @@ jobs:
           go-version-file: xyo-protocol/go.mod
           cache-dependency-path: "**/go.sum"
 
+      - name: Fetch shared test vectors from vectors.protocol.xyo.network
+        run: go run ./cmd/fetch-test-vectors
+
       - name: Check gofmt
         run: |
           UNFORMATTED="$(gofmt -l .)"
