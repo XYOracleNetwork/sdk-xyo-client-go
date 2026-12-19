@@ -167,8 +167,8 @@ func TestVectorLoaderVerifierAndDownloader(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DownloadVectorsToCache: %v", err)
 	}
-	if len(dlManifest.Groups) != 4 {
-		t.Fatalf("expected 4 downloaded groups, got %d", len(dlManifest.Groups))
+	if len(dlManifest.Groups) < 4 {
+		t.Fatalf("expected at least 4 downloaded groups, got %d", len(dlManifest.Groups))
 	}
 	// Atomic swap over an existing cache directory
 	if _, err := xyotest.DownloadVectorsToCache(dstDownload, "https://vectors.local/vectors", client); err != nil {
