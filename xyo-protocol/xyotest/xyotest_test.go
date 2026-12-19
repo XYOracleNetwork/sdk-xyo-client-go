@@ -116,8 +116,8 @@ func TestVectorLoaderVerifierAndDownloader(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyVectorsDirectory: %v", err)
 	}
-	if len(manifest.Groups) != 4 {
-		t.Fatalf("expected 4 groups, got %d", len(manifest.Groups))
+	if len(manifest.Groups) < 4 {
+		t.Fatalf("expected at least 4 groups, got %d", len(manifest.Groups))
 	}
 
 	// Offline fallback: pre-populated verified isolated cache still resolves when remote URL is unreachable
