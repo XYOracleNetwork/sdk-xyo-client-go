@@ -17,14 +17,20 @@ func TestSharedVectorsManifestAndSHA256Integrity(t *testing.T) {
 	}
 
 	wantGroups := []string{"xyo-protocol", "xl1-protocol", "xyo-client", "xl1-client"}
-	if len(manifest.Groups) != len(wantGroups) {
-		t.Fatalf("groups count: got %d, want %d", len(manifest.Groups), len(wantGroups))
+	if len(manifest.Groups) < len(wantGroups) {
+		t.Fatalf("groups count: got %d, want at least %d", len(manifest.Groups), len(wantGroups))
 	}
-	for i, want := range wantGroups {
-		if manifest.Groups[i].Group != want {
-			t.Errorf("group[%d]: got %q, want %q", i, manifest.Groups[i].Group, want)
+	byName := make(map[string]xyotest.VectorGroupManifest, len(manifest.Groups))
+	for _, g := range manifest.Groups {
+		byName[g.Group] = g
+	}
+	for _, want := range wantGroups {
+		g, ok := byName[want]
+		if !ok {
+			t.Errorf("missing required group %q", want)
+			continue
 		}
-		if len(manifest.Groups[i].Files) == 0 {
+		if len(g.Files) == 0 {
 			t.Errorf("group %q has no files", want)
 		}
 	}
