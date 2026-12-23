@@ -283,9 +283,9 @@ func (ht *HydratedTransaction) UnmarshalJSON(data []byte) error {
 	}
 	ht.BoundWitness = &bw
 	ht.Payloads = out
-	if bw.StoredHash != "" {
-		ht.Hash = bw.StoredHash
-	} else if h, err := bw.Hash(); err == nil {
+	// Always derive identity from the bound witness. Unsigned `_hash` storage
+	// metadata is attacker-controlled on RPC responses and must not become ht.Hash.
+	if h, err := bw.Hash(); err == nil {
 		ht.Hash = h
 	}
 	return nil
@@ -545,7 +545,10 @@ func ConfirmSubmittedTransaction(
 	}
 	for attempt := 0; attempt < maxAttempts; attempt++ {
 		tx, err := viewer.ByHash(ctx, txHash)
-		if err == nil && tx != nil && tx.BoundWitness != nil {
+		if errors.Is(err, ErrHashMismatch) {
+			return nil, err
+		}
+		if err == nil && tx != nil && tx.BoundWitness != nil && hashesEqual(tx.Hash, txHash) {
 			return tx, nil
 		}
 		if attempt+1 < maxAttempts {

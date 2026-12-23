@@ -462,10 +462,20 @@ func TestBlockTransactionWrappersAndValidationCoverage(t *testing.T) {
 	if err := json.Unmarshal(hbBytes, &hbRT); err != nil {
 		t.Fatal(err)
 	}
-	// StoredHash preservation
-	storedBlkJSON := `[{"schema":"network.xyo.boundwitness","block":0,"chain":"c5fe2e6f6841cbab12d8c0618be2df8c6156cc44","previous":null,"addresses":[],"previous_hashes":[],"payload_hashes":[],"payload_schemas":[],"_hash":"` + strings.Repeat("aa", 32) + `"},[]]`
-	if err := json.Unmarshal([]byte(storedBlkJSON), &hbRT); err != nil || hbRT.Hash != strings.Repeat("aa", 32) {
-		t.Fatalf("HydratedBlock StoredHash: %+v err=%v", hbRT, err)
+	// StoredHash round-trips on the bound witness but must not become HydratedBlock.Hash.
+	spoofedBlkHash := strings.Repeat("aa", 32)
+	storedBlkJSON := `[{"schema":"network.xyo.boundwitness","block":0,"chain":"c5fe2e6f6841cbab12d8c0618be2df8c6156cc44","previous":null,"addresses":[],"previous_hashes":[],"payload_hashes":[],"payload_schemas":[],"_hash":"` + spoofedBlkHash + `"},[]]`
+	if err := json.Unmarshal([]byte(storedBlkJSON), &hbRT); err != nil {
+		t.Fatalf("HydratedBlock StoredHash unmarshal: %v", err)
+	}
+	if hbRT.BoundWitness == nil || hbRT.BoundWitness.StoredHash != spoofedBlkHash {
+		t.Fatalf("HydratedBlock StoredHash field must round-trip: %+v", hbRT.BoundWitness)
+	}
+	if hbRT.Hash == spoofedBlkHash {
+		t.Fatal("HydratedBlock.Hash must not trust unsigned _hash")
+	}
+	if computed, err := hbRT.BoundWitness.Hash(); err != nil || hbRT.Hash != computed {
+		t.Fatalf("HydratedBlock.Hash must be computed: got %s want %s err=%v", hbRT.Hash, computed, err)
 	}
 	for _, bad := range []string{`not-json`, `[{}]`, `["bad",[]]`, `[{},"bad"]`} {
 		if err := json.Unmarshal([]byte(bad), &hbRT); err == nil {
@@ -534,9 +544,19 @@ func TestBlockTransactionWrappersAndValidationCoverage(t *testing.T) {
 		t.Fatalf("HydratedTransaction nil payloads marshal: %s err=%v", string(b), err)
 	}
 	var htRT xl1protocol.HydratedTransaction
-	storedTxJSON := `[{"schema":"network.xyo.boundwitness","from":"5e7a847447e7fec41011ae7d32d768f86605ba03","chain":"c5fe2e6f6841cbab12d8c0618be2df8c6156cc44","nbf":1,"exp":2,"fees":{"base":"0","gasLimit":"1","gasPrice":"0","priority":"0"},"addresses":[],"previous_hashes":[],"payload_hashes":[],"payload_schemas":[],"_hash":"` + strings.Repeat("bb", 32) + `"},[]]`
-	if err := json.Unmarshal([]byte(storedTxJSON), &htRT); err != nil || htRT.Hash != strings.Repeat("bb", 32) {
-		t.Fatalf("HydratedTransaction StoredHash: %+v err=%v", htRT, err)
+	spoofedTxHash := strings.Repeat("bb", 32)
+	storedTxJSON := `[{"schema":"network.xyo.boundwitness","from":"5e7a847447e7fec41011ae7d32d768f86605ba03","chain":"c5fe2e6f6841cbab12d8c0618be2df8c6156cc44","nbf":1,"exp":2,"fees":{"base":"0","gasLimit":"1","gasPrice":"0","priority":"0"},"addresses":[],"previous_hashes":[],"payload_hashes":[],"payload_schemas":[],"_hash":"` + spoofedTxHash + `"},[]]`
+	if err := json.Unmarshal([]byte(storedTxJSON), &htRT); err != nil {
+		t.Fatalf("HydratedTransaction StoredHash unmarshal: %v", err)
+	}
+	if htRT.BoundWitness == nil || htRT.BoundWitness.StoredHash != spoofedTxHash {
+		t.Fatalf("HydratedTransaction StoredHash field must round-trip: %+v", htRT.BoundWitness)
+	}
+	if htRT.Hash == spoofedTxHash {
+		t.Fatal("HydratedTransaction.Hash must not trust unsigned _hash")
+	}
+	if computed, err := htRT.BoundWitness.Hash(); err != nil || htRT.Hash != computed {
+		t.Fatalf("HydratedTransaction.Hash must be computed: got %s want %s err=%v", htRT.Hash, computed, err)
 	}
 	for _, bad := range []string{`not-json`, `[{}]`, `["bad",[]]`, `[{},"bad"]`} {
 		if err := json.Unmarshal([]byte(bad), &htRT); err == nil {
@@ -1077,6 +1097,14 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 	sampleTP := xl1protocol.NewTimePayload(1700000000000)
 	sampleHash := strings.Repeat("aa", 32)
 	sampleAddr := "5e7a847447e7fec41011ae7d32d768f86605ba03"
+	sampleBlockHash, err := sampleBlock.BoundWitness.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sampleTxHash, err := sampleTx.BoundWitness.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	backend := xl1protocol.NewRPCEngine()
 	backend.Register(xl1protocol.RPCMethodBlockViewerCurrentBlock, func(context.Context, []json.RawMessage) (any, error) { return sampleBlock, nil })
@@ -1205,7 +1233,7 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 	if b, err := viewer.CurrentBlock(ctx); err != nil || b.BoundWitness.Block != 42 {
 		t.Fatalf("CurrentBlock: %v", err)
 	}
-	if bs, err := viewer.Block.BlocksByHash(ctx, sampleHash, 5); err != nil || len(bs) != 1 {
+	if bs, err := viewer.Block.BlocksByHash(ctx, sampleBlockHash, 5); err != nil || len(bs) != 1 {
 		t.Fatalf("BlocksByHash: %v", err)
 	}
 	if bs, err := viewer.Block.BlocksByNumber(ctx, 42, 5); err != nil || len(bs) != 1 {
@@ -1214,10 +1242,10 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 	if ps, err := viewer.Block.PayloadsByHash(ctx, []string{sampleHash}); err != nil || len(ps) != 1 {
 		t.Fatalf("PayloadsByHash: %v", err)
 	}
-	if tx, err := viewer.ByHash(ctx, sampleHash); err != nil || tx == nil {
+	if tx, err := viewer.ByHash(ctx, sampleTxHash); err != nil || tx == nil {
 		t.Fatalf("ByHash: %v", err)
 	}
-	if tx, err := viewer.TransactionByHash(ctx, sampleHash); err != nil || tx == nil {
+	if tx, err := viewer.TransactionByHash(ctx, sampleTxHash); err != nil || tx == nil {
 		t.Fatalf("TransactionByHash: %v", err)
 	}
 	if tx, err := viewer.Transaction.TransactionByBlockHashAndIndex(ctx, sampleHash, 0); err != nil || tx == nil {

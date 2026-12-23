@@ -1,0 +1,104 @@
+package xl1protocol_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	xl1protocol "github.com/XYOracleNetwork/sdk-xyo-client-go/xl1-protocol"
+	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/account"
+	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/payload"
+	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/xyotest"
+)
+
+func TestHydratedIdentityIgnoresSpoofedStoredHash(t *testing.T) {
+	spoof := strings.Repeat("ab", 32)
+	raw := `[{"schema":"network.xyo.boundwitness","from":"5e7a847447e7fec41011ae7d32d768f86605ba03","chain":"c5fe2e6f6841cbab12d8c0618be2df8c6156cc44","nbf":1,"exp":2,"fees":{"base":"0","gasLimit":"1","gasPrice":"0","priority":"0"},"addresses":[],"previous_hashes":[],"payload_hashes":[],"payload_schemas":[],"_hash":"` + spoof + `"},[]]`
+	var ht xl1protocol.HydratedTransaction
+	if err := json.Unmarshal([]byte(raw), &ht); err != nil {
+		t.Fatal(err)
+	}
+	if ht.Hash == spoof {
+		t.Fatal("HydratedTransaction.Hash accepted unsigned _hash")
+	}
+	computed, err := ht.BoundWitness.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ht.Hash != computed {
+		t.Fatalf("Hash=%s computed=%s", ht.Hash, computed)
+	}
+}
+
+func TestByHashRejectsSubstitutedTransaction(t *testing.T) {
+	signer, err := account.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	realTx, err := xl1protocol.NewTransactionBuilder().
+		Chain("c5fe2e6f6841cbab12d8c0618be2df8c6156cc44").
+		Fees(xl1protocol.DefaultTransactionFees()).
+		Range(1, 100).
+		Payload(payload.NewIdPayload("real")).
+		Signer(signer).
+		Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherTx, err := xl1protocol.NewTransactionBuilder().
+		Chain("c5fe2e6f6841cbab12d8c0618be2df8c6156cc44").
+		Fees(xl1protocol.DefaultTransactionFees()).
+		Range(1, 100).
+		Payload(payload.NewIdPayload("other")).
+		Signer(signer).
+		Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	engine := xl1protocol.NewRPCEngine()
+	engine.Register(xl1protocol.RPCMethodTransactionViewerByHash, func(_ context.Context, _ []json.RawMessage) (any, error) {
+		return otherTx, nil
+	})
+	engine.Register(xl1protocol.RPCMethodTransactionViewerTransactionByHash, func(_ context.Context, _ []json.RawMessage) (any, error) {
+		spoofed := *otherTx
+		spoofed.BoundWitness.StoredHash = realTx.Hash
+		return spoofed, nil
+	})
+	engine.Register(xl1protocol.RPCMethodBlockViewerBlocksByHash, func(_ context.Context, _ []json.RawMessage) (any, error) {
+		return []xl1protocol.HydratedBlock{{
+			BoundWitness: &xl1protocol.BlockBoundWitness{
+				BoundWitness: otherTx.BoundWitness.BoundWitness,
+				Block:        1,
+				Chain:        otherTx.BoundWitness.Chain,
+			},
+		}}, nil
+	})
+
+	viewer, err := xl1protocol.NewXyoViewerHTTP("https://evil.xl1/rpc", xl1protocol.WithRPCHTTPClient(xyotest.NewHandlerHTTPClient(engine)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	if _, err := viewer.ByHash(ctx, realTx.Hash); !errors.Is(err, xl1protocol.ErrHashMismatch) {
+		t.Fatalf("ByHash expected ErrHashMismatch, got %v", err)
+	}
+	if _, err := viewer.TransactionByHash(ctx, realTx.Hash); !errors.Is(err, xl1protocol.ErrHashMismatch) {
+		t.Fatalf("TransactionByHash expected ErrHashMismatch, got %v", err)
+	}
+	blocks, err := viewer.Block.BlocksByHash(ctx, realTx.Hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(blocks) != 0 {
+		t.Fatalf("BlocksByHash must drop unmatched blocks, got %d", len(blocks))
+	}
+
+	if _, err := xl1protocol.ConfirmSubmittedTransaction(ctx, viewer.Transaction, realTx.Hash, time.Millisecond, 2); !errors.Is(err, xl1protocol.ErrHashMismatch) {
+		t.Fatalf("ConfirmSubmittedTransaction expected ErrHashMismatch, got %v", err)
+	}
+}

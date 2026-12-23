@@ -38,7 +38,7 @@ func (v *BlockViewer) BlocksByHash(ctx context.Context, hash string, limit ...in
 	if err := v.transport.Call(ctx, RPCMethodBlockViewerBlocksByHash, &out, params...); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return filterHydratedBlocksByHash(out, hash), nil
 }
 
 func (v *BlockViewer) BlocksByNumber(ctx context.Context, blockNumber XL1BlockNumber, limit ...int) ([]HydratedBlock, error) {
@@ -77,6 +77,9 @@ func (v *TransactionViewer) ByHash(ctx context.Context, hash string) (*HydratedT
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, err
 	}
+	if err := bindReturnedTransaction(&out, hash); err != nil {
+		return nil, err
+	}
 	return &out, nil
 }
 
@@ -87,6 +90,9 @@ func (v *TransactionViewer) TransactionByHash(ctx context.Context, hash string) 
 	}
 	var out HydratedTransaction
 	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, err
+	}
+	if err := bindReturnedTransaction(&out, hash); err != nil {
 		return nil, err
 	}
 	return &out, nil
