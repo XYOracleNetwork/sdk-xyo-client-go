@@ -375,6 +375,36 @@ func TestCanonicalPayloadHelpersTypesAndValidatorFullBranches(t *testing.T) {
 	if inc, err := payload.FilterIncludeByDataHash(items, []string{dhs[2]}); err != nil || len(inc) != 1 {
 		t.Fatalf("FilterIncludeByDataHash: %v", err)
 	}
+	anyItems := []payload.AnyPayload{
+		{"schema": "network.xyo.id", "salt": "0"},
+		{"schema": "network.xyo.id", "salt": "1"},
+	}
+	anyHash0, err := anyItems[0].Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if matched, err := payload.FilterByRequestedHashes(anyItems, []string{"0x" + anyHash0}); err != nil || len(matched) != 1 || matched[0]["salt"] != "0" {
+		t.Fatalf("FilterByRequestedHashes: %+v err=%v", matched, err)
+	}
+	if matched, err := payload.FilterByRequestedHashes(anyItems, []string{strings.Repeat("aa", 32)}); err != nil || len(matched) != 0 {
+		t.Fatalf("FilterByRequestedHashes unmatched: %+v err=%v", matched, err)
+	}
+	if matched, err := payload.FilterByRequestedHashes(anyItems, nil); err != nil || matched != nil {
+		t.Fatalf("FilterByRequestedHashes empty hashes: %+v err=%v", matched, err)
+	}
+	if matched, err := payload.FilterByRequestedHashes(anyItems, []string{"  "}); err != nil || matched != nil {
+		t.Fatalf("FilterByRequestedHashes blank hashes: %+v err=%v", matched, err)
+	}
+	anyDH1, err := anyItems[1].DataHash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if matched, err := payload.FilterByRequestedHashes(anyItems, []string{anyDH1}); err != nil || len(matched) != 1 || matched[0]["salt"] != "1" {
+		t.Fatalf("FilterByRequestedHashes dataHash: %+v err=%v", matched, err)
+	}
+	if _, err := payload.FilterByRequestedHashes([]payload.AnyPayload{{"bad": math.NaN()}}, []string{anyHash0}); err == nil {
+		t.Fatal("FilterByRequestedHashes must fail on non-canonical payload")
+	}
 	if found, ok, err := payload.FindByHash(items, hs[1]); err != nil || !ok || found.Salt != "1" {
 		t.Fatalf("FindByHash: %v", err)
 	}

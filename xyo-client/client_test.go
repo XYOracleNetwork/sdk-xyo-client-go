@@ -119,12 +119,23 @@ func TestNodeClientAndArchivistWrapperHTTP(t *testing.T) {
 		t.Fatalf("unexpected inserted payloads: %+v", inserted)
 	}
 
-	got, err := arch.Get(ctx, []string{"ada56ff753c0c9b2ce5e1f823eda9ac53501db2843d8883d6cf6869c18ef7f65"})
+	serverHash, err := payload.Hash(payload.NewIdPayload("server-resp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := arch.Get(ctx, []string{serverHash})
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
 	if receivedQuerySchema != xyoclient.QuerySchemaArchivistGet || len(got) != 1 {
 		t.Fatalf("unexpected Get result: schema=%s len=%d", receivedQuerySchema, len(got))
+	}
+	unrelated, err := arch.Get(ctx, []string{"ada56ff753c0c9b2ce5e1f823eda9ac53501db2843d8883d6cf6869c18ef7f65"})
+	if err != nil {
+		t.Fatalf("Get unmatched: %v", err)
+	}
+	if len(unrelated) != 0 {
+		t.Fatalf("Get must drop payloads that do not match requested hashes, got %d", len(unrelated))
 	}
 
 	limit := 10

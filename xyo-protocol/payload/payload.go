@@ -414,6 +414,53 @@ func FindByDataHash[T any](payloads []T, targetHash string) (T, bool, error) {
 	return zero, false, nil
 }
 
+func normalizeRequestedHash(h string) string {
+	s := strings.ToLower(strings.TrimSpace(h))
+	if strings.HasPrefix(s, "0x") {
+		s = s[2:]
+	}
+	return s
+}
+
+// FilterByRequestedHashes returns payloads whose root hash or dataHash is in hashes.
+// Payloads that do not match any requested hash are dropped so untrusted stores cannot
+// substitute unrelated content for a content-addressed Get.
+func FilterByRequestedHashes(payloads []AnyPayload, hashes []string) ([]AnyPayload, error) {
+	if len(hashes) == 0 {
+		return nil, nil
+	}
+	want := make(map[string]struct{}, len(hashes))
+	for _, h := range hashes {
+		key := normalizeRequestedHash(h)
+		if key == "" {
+			continue
+		}
+		want[key] = struct{}{}
+	}
+	if len(want) == 0 {
+		return nil, nil
+	}
+	out := make([]AnyPayload, 0, len(payloads))
+	for i, p := range payloads {
+		root, err := p.Hash()
+		if err != nil {
+			return nil, fmt.Errorf("hash payload[%d]: %w", i, err)
+		}
+		data, err := p.DataHash()
+		if err != nil {
+			return nil, fmt.Errorf("dataHash payload[%d]: %w", i, err)
+		}
+		if _, ok := want[normalizeRequestedHash(root)]; ok {
+			out = append(out, p)
+			continue
+		}
+		if _, ok := want[normalizeRequestedHash(data)]; ok {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
 // DataHashes computes dataHashes for a slice of payloads.
 func DataHashes[T any](payloads []T) ([]string, error) {
 	out := make([]string, len(payloads))
