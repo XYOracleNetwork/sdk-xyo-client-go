@@ -709,7 +709,7 @@ func TestAllRPCViewersRunnersEngineSpecAndConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	proxyEngine := xl1protocol.RPCEngineFromConnection(xl1protocol.RPCConnection{Viewer: backendViewer})
+	proxyEngine := xl1protocol.RPCEngineFromConnection(xl1protocol.RPCConnection{Viewer: backendViewer, ProxyRunners: true})
 
 	v, err := xl1protocol.NewXyoViewerHTTP("https://proxy.local", xl1protocol.WithRPCHTTPClient(xyotest.NewHandlerHTTPClient(proxyEngine)))
 	if err != nil {

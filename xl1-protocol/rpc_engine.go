@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 )
 
@@ -344,10 +345,20 @@ func (e *RPCEngine) handleSingle(ctx context.Context, raw []byte) (JSONRPCRespon
 	}, true
 }
 
+func isJSONRPCContentType(ct string) bool {
+	media, _, _ := strings.Cut(ct, ";")
+	return strings.EqualFold(strings.TrimSpace(media), "application/json")
+}
+
 // ServeHTTP implements http.Handler for JSON-RPC 2.0 over HTTP POST (single, batch, and notifications).
+// Requests must use Content-Type application/json so cross-origin text/plain POSTs cannot invoke methods.
 func (e *RPCEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !isJSONRPCContentType(r.Header.Get("Content-Type")) {
+		http.Error(w, "unsupported media type", http.StatusUnsupportedMediaType)
 		return
 	}
 	limit := e.maxBodyBytes
@@ -372,7 +383,11 @@ func (e *RPCEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // (mirroring Android protocol/rpc/engine/RpcConnection and xl1-protocol XyoConnection).
 type RPCConnection struct {
 	Handlers map[string]RPCMethodHandler
-	Viewer   *XyoViewer // Optional proxy backend: forwards standard viewer/runner RPC methods
+	Viewer   *XyoViewer // Optional proxy backend: forwards standard viewer RPC methods
+	// ProxyRunners, when true, also wires mempool and stake runner methods through Viewer.
+	// Defaults to false so unauthenticated ServeHTTP hosts do not expose fund-moving RPCs.
+	// Explicit Handlers entries can still register individual runner methods.
+	ProxyRunners bool
 }
 
 // StandardRPCMethods lists all standard XL1 JSON-RPC 2.0 viewer & runner method names.
@@ -457,9 +472,29 @@ var StandardRPCMethods = []string{
 	RPCMethodRewardsTotalUnclaimed,
 }
 
+// StandardRPCRunnerMethods are state-changing JSON-RPC methods that must not be auto-proxied
+// onto an unauthenticated HTTP handler. Register them via ProxyRunners or conn.Handlers.
+var StandardRPCRunnerMethods = []string{
+	RPCMethodMempoolRunnerSubmitTransactions,
+	RPCMethodMempoolRunnerSubmitBlocks,
+	RPCMethodStakeRunnerAddStake,
+	RPCMethodStakeRunnerRemoveStake,
+	RPCMethodStakeRunnerWithdrawStake,
+}
+
+func isStandardRPCRunnerMethod(method string) bool {
+	for _, m := range StandardRPCRunnerMethods {
+		if m == method {
+			return true
+		}
+	}
+	return false
+}
+
 // RPCEngineFromConnection constructs an RPCEngine wired from conn.
-// If conn.Viewer is set, standard XL1 viewer/runner methods are wired to proxy through conn.Viewer;
-// any explicit entries in conn.Handlers override them.
+// If conn.Viewer is set, standard XL1 viewer methods are wired to proxy through conn.Viewer.
+// Runner methods (mempool submit, stake add/remove/withdraw) are omitted unless ProxyRunners is true.
+// Explicit entries in conn.Handlers override both.
 func RPCEngineFromConnection(conn RPCConnection, opts ...RPCEngineOption) *RPCEngine {
 	engine := NewRPCEngine(opts...)
 	if conn.Viewer != nil && conn.Viewer.Transport != nil {
@@ -473,6 +508,9 @@ func RPCEngineFromConnection(conn RPCConnection, opts ...RPCEngineOption) *RPCEn
 			}
 		}
 		for _, m := range StandardRPCMethods {
+			if !conn.ProxyRunners && isStandardRPCRunnerMethod(m) {
+				continue
+			}
 			engine.Register(m, proxy(m))
 		}
 	}
