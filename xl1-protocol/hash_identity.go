@@ -45,23 +45,17 @@ func bindReturnedTransaction(tx *HydratedTransaction, requested string) error {
 	return requireHashMatch("transaction", requested, computed)
 }
 
-func filterHydratedBlocksByHash(blocks []HydratedBlock, requested string) []HydratedBlock {
-	if canonicalHashHex(requested) == "" {
-		return blocks
-	}
-	out := make([]HydratedBlock, 0, len(blocks))
-	for _, b := range blocks {
-		computed := b.Hash
-		if computed == "" && b.BoundWitness != nil {
-			if h, err := b.BoundWitness.Hash(); err == nil {
-				computed = h
-			}
+// Only return the uninterrupted prefix anchored at the requested hash.
+// A later match cannot repair a missing or substituted predecessor.
+func linkedBlockPrefix(blocks []HydratedBlock, expected string) []HydratedBlock {
+	for i, block := range blocks {
+		if block.BoundWitness == nil || !hashesEqual(block.Hash, expected) {
+			return blocks[:i:i]
 		}
-		if !hashesEqual(computed, requested) {
-			continue
+		if block.BoundWitness.Previous == nil {
+			return blocks[: i+1 : i+1]
 		}
-		b.Hash = computed
-		out = append(out, b)
+		expected = *block.BoundWitness.Previous
 	}
-	return out
+	return blocks
 }

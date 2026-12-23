@@ -38,7 +38,7 @@ func (v *BlockViewer) BlocksByHash(ctx context.Context, hash string, limit ...in
 	if err := v.transport.Call(ctx, RPCMethodBlockViewerBlocksByHash, &out, params...); err != nil {
 		return nil, err
 	}
-	return filterHydratedBlocksByHash(out, hash), nil
+	return linkedBlockPrefix(out, hash), nil
 }
 
 func (v *BlockViewer) BlocksByNumber(ctx context.Context, blockNumber XL1BlockNumber, limit ...int) ([]HydratedBlock, error) {

@@ -229,9 +229,11 @@ func (hb *HydratedBlock) UnmarshalJSON(data []byte) error {
 	hb.Payloads = payloads
 	// Always derive identity from the bound witness. Unsigned `_hash` storage
 	// metadata is attacker-controlled on RPC responses and must not become hb.Hash.
-	if h, err := bw.Hash(); err == nil {
-		hb.Hash = h
+	h, err := bw.Hash()
+	if err != nil {
+		return err
 	}
+	hb.Hash = h
 	return nil
 }
 
