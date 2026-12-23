@@ -1249,7 +1249,12 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 	if bs, err := viewer.Block.BlocksByNumber(ctx, 42, 5); err != nil || len(bs) != 1 {
 		t.Fatalf("BlocksByNumber: %v", err)
 	}
-	if ps, err := viewer.Block.PayloadsByHash(ctx, []string{sampleHash}); err != nil || len(ps) != 1 {
+	payloadByHash := payload.AnyPayload{"schema": "network.xyo.id", "salt": "1"}
+	payloadByHashDigest, err := payloadByHash.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ps, err := viewer.Block.PayloadsByHash(ctx, []string{payloadByHashDigest}); err != nil || len(ps) != 1 {
 		t.Fatalf("PayloadsByHash: %v", err)
 	}
 	if tx, err := viewer.ByHash(ctx, sampleHash); err != nil || tx == nil {
@@ -1373,8 +1378,16 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 	if w, err := viewer.Step.Weight(ctx, 1); err != nil || w.String() != "500" {
 		t.Fatalf("Step.Weight: %v", err)
 	}
-	if dl, err := viewer.DataLake.Get(ctx, []string{sampleHash}); err != nil || len(dl) != 1 {
+	dataLakePayload := payload.AnyPayload{"schema": "network.xyo.id"}
+	dataLakeHash, err := dataLakePayload.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dl, err := viewer.DataLake.Get(ctx, []string{dataLakeHash}); err != nil || len(dl) != 1 {
 		t.Fatalf("DataLake.Get: %v", err)
+	}
+	if dl, err := viewer.DataLake.Get(ctx, []string{sampleHash}); err != nil || len(dl) != 0 {
+		t.Fatalf("DataLake.Get must drop unmatched payloads: len=%d err=%v", len(dl), err)
 	}
 	if dl, err := viewer.DataLake.Next(ctx); err != nil || len(dl) != 1 {
 		t.Fatalf("DataLake.Next: %v", err)

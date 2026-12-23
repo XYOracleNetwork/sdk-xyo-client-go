@@ -76,6 +76,8 @@ func (a *ArchivistWrapper) Node() *NodeClient {
 }
 
 // Get fetches payloads by their hashes via network.xyo.query.archivist.get.
+// Returned payloads are filtered so only those whose root hash or dataHash is in hashes
+// are kept; a malicious or buggy archivist cannot substitute unrelated content.
 func (a *ArchivistWrapper) Get(ctx context.Context, hashes []string) ([]payload.AnyPayload, error) {
 	q := ArchivistGetQueryPayload{
 		BasePayload: payload.BasePayload{Schema: QuerySchemaArchivistGet},
@@ -85,7 +87,7 @@ func (a *ArchivistWrapper) Get(ctx context.Context, hashes []string) ([]payload.
 	if err != nil {
 		return nil, err
 	}
-	return res.Payloads, nil
+	return payload.FilterByRequestedHashes(res.Payloads, hashes)
 }
 
 // Insert stores payloads via network.xyo.query.archivist.insert and returns the inserted payloads.

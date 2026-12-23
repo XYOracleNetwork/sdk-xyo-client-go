@@ -319,7 +319,11 @@ func TestBlockEpochAndRPCEngineWithXyoViewer(t *testing.T) {
 		t.Fatalf("PendingTransactions: len=%d err=%v", len(pending), err)
 	}
 
-	dlPayloads, err := viewer.DataLake.Get(ctx, []string{"770b6ca959389c0da23ac969d1d6288c8e96542ce43570a652a2b1f5e4c9759d"})
+	dlWantHash, err := payload.Hash(payload.NewIdPayload("42"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dlPayloads, err := viewer.DataLake.Get(ctx, []string{dlWantHash})
 	if err != nil || len(dlPayloads) != 1 {
 		t.Fatalf("DataLake.Get: len=%d err=%v", len(dlPayloads), err)
 	}
