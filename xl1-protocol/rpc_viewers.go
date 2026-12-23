@@ -58,7 +58,7 @@ func (v *BlockViewer) PayloadsByHash(ctx context.Context, hashes []string) ([]pa
 	if err := v.transport.Call(ctx, RPCMethodBlockViewerPayloadsByHash, &out, hashes); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return payload.FilterByRequestedHashes(out, hashes)
 }
 
 // TransactionViewer queries XL1 transactions by hash or block position.
@@ -561,8 +561,10 @@ func NewDataLakeViewer(t RPCTransport) *DataLakeViewer { return &DataLakeViewer{
 
 func (v *DataLakeViewer) Get(ctx context.Context, hashes []string) ([]payload.AnyPayload, error) {
 	var out []payload.AnyPayload
-	err := v.transport.Call(ctx, RPCMethodDataLakeViewerGet, &out, hashes)
-	return out, err
+	if err := v.transport.Call(ctx, RPCMethodDataLakeViewerGet, &out, hashes); err != nil {
+		return nil, err
+	}
+	return payload.FilterByRequestedHashes(out, hashes)
 }
 
 func (v *DataLakeViewer) Next(ctx context.Context, options ...any) ([]payload.AnyPayload, error) {

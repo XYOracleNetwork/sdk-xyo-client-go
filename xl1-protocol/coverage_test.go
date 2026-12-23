@@ -1000,14 +1000,30 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 		t.Fatalf("GET expected 405, got %d", rec.Code)
 	}
 	rec = httptest.NewRecorder()
-	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/rpc", strings.NewReader(strings.Repeat("x", 5000))))
+	oversize := httptest.NewRequest(http.MethodPost, "/rpc", strings.NewReader(strings.Repeat("x", 5000)))
+	oversize.Header.Set("Content-Type", "application/json")
+	engine.ServeHTTP(rec, oversize)
 	if rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversized POST expected 413, got %d", rec.Code)
 	}
 	rec = httptest.NewRecorder()
-	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/rpc", strings.NewReader(`{"jsonrpc":"2.0","method":"ok"}`)))
+	notify := httptest.NewRequest(http.MethodPost, "/rpc", strings.NewReader(`{"jsonrpc":"2.0","method":"ok"}`))
+	notify.Header.Set("Content-Type", "application/json")
+	engine.ServeHTTP(rec, notify)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("notification POST expected 204, got %d", rec.Code)
+	}
+	rec = httptest.NewRecorder()
+	plain := httptest.NewRequest(http.MethodPost, "/rpc", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ok"}`))
+	plain.Header.Set("Content-Type", "text/plain")
+	engine.ServeHTTP(rec, plain)
+	if rec.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("text/plain POST expected 415, got %d", rec.Code)
+	}
+	rec = httptest.NewRecorder()
+	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/rpc", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ok"}`)))
+	if rec.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("missing Content-Type POST expected 415, got %d", rec.Code)
 	}
 
 	// HTTPRPCTransport edge cases
@@ -1070,6 +1086,27 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 	}))))
 	if _, err := badJSONRespTr.CallRaw(ctx, "ok"); err == nil {
 		t.Fatal("bad JSON response must fail")
+	}
+
+	readOnlyViewer, err := xl1protocol.NewXyoViewerHTTP("https://backend.xl1/rpc", xl1protocol.WithRPCHTTPClient(xyotest.NewHandlerHTTPClient(xl1protocol.NewRPCEngine())))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultProxy := xl1protocol.RPCEngineFromConnection(xl1protocol.RPCConnection{Viewer: readOnlyViewer})
+	hasViewer, hasRunner := false, false
+	for _, m := range defaultProxy.Methods() {
+		if m == xl1protocol.RPCMethodBlockViewerCurrentBlock {
+			hasViewer = true
+		}
+		if m == xl1protocol.RPCMethodStakeRunnerWithdrawStake || m == xl1protocol.RPCMethodMempoolRunnerSubmitTransactions {
+			hasRunner = true
+		}
+	}
+	if !hasViewer {
+		t.Fatal("default proxy must auto-wire viewer methods")
+	}
+	if hasRunner {
+		t.Fatal("default proxy must not auto-wire mempool/stake runner methods")
 	}
 
 	// Comprehensive mock XL1 server covering EVERY viewer & runner method + RPCEngineFromConnection proxy!
@@ -1215,7 +1252,8 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 	}
 	// Wire RPCEngineFromConnection proxy in front of backendViewer!
 	proxyEngine := xl1protocol.RPCEngineFromConnection(xl1protocol.RPCConnection{
-		Viewer: backendViewer,
+		Viewer:       backendViewer,
+		ProxyRunners: true,
 		Handlers: map[string]xl1protocol.RPCMethodHandler{
 			"custom_ping": func(context.Context, []json.RawMessage) (any, error) { return "pong", nil },
 		},
@@ -1239,7 +1277,12 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 	if bs, err := viewer.Block.BlocksByNumber(ctx, 42, 5); err != nil || len(bs) != 1 {
 		t.Fatalf("BlocksByNumber: %v", err)
 	}
-	if ps, err := viewer.Block.PayloadsByHash(ctx, []string{sampleHash}); err != nil || len(ps) != 1 {
+	payloadByHash := payload.AnyPayload{"schema": "network.xyo.id", "salt": "1"}
+	payloadByHashDigest, err := payloadByHash.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ps, err := viewer.Block.PayloadsByHash(ctx, []string{payloadByHashDigest}); err != nil || len(ps) != 1 {
 		t.Fatalf("PayloadsByHash: %v", err)
 	}
 	if tx, err := viewer.ByHash(ctx, sampleTxHash); err != nil || tx == nil {
@@ -1363,8 +1406,16 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 	if w, err := viewer.Step.Weight(ctx, 1); err != nil || w.String() != "500" {
 		t.Fatalf("Step.Weight: %v", err)
 	}
-	if dl, err := viewer.DataLake.Get(ctx, []string{sampleHash}); err != nil || len(dl) != 1 {
+	dataLakePayload := payload.AnyPayload{"schema": "network.xyo.id"}
+	dataLakeHash, err := dataLakePayload.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dl, err := viewer.DataLake.Get(ctx, []string{dataLakeHash}); err != nil || len(dl) != 1 {
 		t.Fatalf("DataLake.Get: %v", err)
+	}
+	if dl, err := viewer.DataLake.Get(ctx, []string{sampleHash}); err != nil || len(dl) != 0 {
+		t.Fatalf("DataLake.Get must drop unmatched payloads: len=%d err=%v", len(dl), err)
 	}
 	if dl, err := viewer.DataLake.Next(ctx); err != nil || len(dl) != 1 {
 		t.Fatalf("DataLake.Next: %v", err)
