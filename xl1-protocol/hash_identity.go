@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/account"
+	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/payload"
 )
 
 // ErrHashMismatch is returned when an RPC result's computed bound-witness hash
@@ -42,7 +43,34 @@ func bindReturnedTransaction(tx *HydratedTransaction, requested string) error {
 		return fmt.Errorf("compute transaction hash: %w", err)
 	}
 	tx.Hash = computed
-	return requireHashMatch("transaction", requested, computed)
+	if err := requireHashMatch("transaction", requested, computed); err != nil {
+		return err
+	}
+
+	// The witness pins the transaction identity. Match each separately supplied
+	// body to one signed root hash and schema, independent of response order.
+	bw := tx.BoundWitness
+	if len(bw.PayloadHashes) != len(tx.Payloads) || len(bw.PayloadSchemas) != len(tx.Payloads) {
+		return fmt.Errorf("%w: inconsistent transaction payload counts", ErrHashMismatch)
+	}
+	type commitment struct{ hash, schema string }
+	remaining := make(map[commitment]int, len(tx.Payloads))
+	for i, h := range bw.PayloadHashes {
+		remaining[commitment{canonicalHashHex(h), bw.PayloadSchemas[i]}]++
+	}
+	for i, p := range tx.Payloads {
+		body, err := payload.ToAnyPayload(p)
+		if err != nil {
+			return fmt.Errorf("%w: invalid transaction payload %d", ErrHashMismatch, i)
+		}
+		h, err := payload.Hash(p)
+		key := commitment{h, body.GetSchema()}
+		if err != nil || remaining[key] == 0 {
+			return fmt.Errorf("%w: uncommitted transaction payload %d", ErrHashMismatch, i)
+		}
+		remaining[key]--
+	}
+	return nil
 }
 
 // Only return the uninterrupted prefix anchored at the requested hash.

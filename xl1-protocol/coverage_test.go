@@ -1138,6 +1138,12 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	bodyHash, err := payload.Hash(sampleTx.Payloads[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	sampleTx.BoundWitness.PayloadHashes = []string{bodyHash}
+	sampleTx.BoundWitness.PayloadSchemas = []string{payload.SchemaId}
 	sampleTxHash, err := sampleTx.BoundWitness.Hash()
 	if err != nil {
 		t.Fatal(err)

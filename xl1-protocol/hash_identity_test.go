@@ -103,6 +103,54 @@ func TestByHashRejectsSubstitutedTransaction(t *testing.T) {
 	}
 }
 
+func TestHashLookupBindsTransactionBodies(t *testing.T) {
+	signer, err := account.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := xl1protocol.NewTransactionBuilder().
+		Chain("c5fe2e6f6841cbab12d8c0618be2df8c6156cc44").
+		Fees(xl1protocol.DefaultTransactionFees()).
+		Range(1, 100).
+		Payload(payload.NewIdPayload("one")).
+		Payload(payload.NewIdPayload("two")).
+		Signer(signer).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := xl1protocol.NewRPCEngine()
+	for _, method := range []string{xl1protocol.RPCMethodTransactionViewerByHash, xl1protocol.RPCMethodTransactionViewerTransactionByHash} {
+		engine.Register(method, func(_ context.Context, _ []json.RawMessage) (any, error) { return tx, nil })
+	}
+	viewer, err := xl1protocol.NewXyoViewerHTTP("https://test.xl1/rpc", xl1protocol.WithRPCHTTPClient(xyotest.NewHandlerHTTPClient(engine)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	a, b := tx.Payloads[0], tx.Payloads[1]
+	other := payload.NewIdPayload("other")
+	for name, bodies := range map[string][]any{
+		"missing": nil, "partial": {a}, "substituted": {a, other}, "extra": {a, b, other}, "duplicate": {a, a},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tx.Payloads = bodies
+			if _, err := viewer.ByHash(ctx, tx.Hash); !errors.Is(err, xl1protocol.ErrHashMismatch) {
+				t.Fatalf("ByHash: %v", err)
+			}
+			if _, err := viewer.TransactionByHash(ctx, tx.Hash); !errors.Is(err, xl1protocol.ErrHashMismatch) {
+				t.Fatalf("TransactionByHash: %v", err)
+			}
+			if _, err := xl1protocol.ConfirmSubmittedTransaction(ctx, viewer.Transaction, tx.Hash, time.Millisecond, 1); !errors.Is(err, xl1protocol.ErrHashMismatch) {
+				t.Fatalf("confirmation: %v", err)
+			}
+		})
+	}
+	tx.Payloads = []any{b, a}
+	if _, err := viewer.ByHash(ctx, tx.Hash); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestBlocksByHashFollowsOnlyLinkedPrefix(t *testing.T) {
 	makeBlock := func(height int64, previous *string) xl1protocol.HydratedBlock {
 		bw := &xl1protocol.BlockBoundWitness{Block: height, Previous: previous, Chain: "c5fe2e6f6841cbab12d8c0618be2df8c6156cc44"}
