@@ -826,14 +826,24 @@ func TestBlockTransactionWrappersAndValidationCoverage(t *testing.T) {
 			}
 			pGood := payload.NewIdPayload("schema-mismatch")
 			pGoodH, _ := payload.Hash(pGood)
+			var committedTransferHashes []string
+			var committedTransferSchemas []string
+			for _, p := range badTransferPayloads[1:] {
+				h, err := payload.Hash(p)
+				if err != nil {
+					t.Fatal(err)
+				}
+				committedTransferHashes = append(committedTransferHashes, h)
+				committedTransferSchemas = append(committedTransferSchemas, payload.SchemaTransfer)
+			}
 			badHT := &xl1protocol.HydratedTransaction{
 				BoundWitness: &xl1protocol.TransactionBoundWitness{
 					BoundWitness: boundwitness.BoundWitness{
 						Schema:         payload.SchemaBoundWitness,
 						Addresses:      []string{a1.Address()},
 						PreviousHashes: []*string{nil},
-						PayloadHashes:  []string{pGoodH, strings.Repeat("ee", 32)},
-						PayloadSchemas: []string{"network.xyo.wrong", "network.xyo.id"},
+						PayloadHashes:  append([]string{pGoodH, strings.Repeat("ee", 32)}, committedTransferHashes...),
+						PayloadSchemas: append([]string{"network.xyo.wrong", "network.xyo.id"}, committedTransferSchemas...),
 					},
 					From:  a1.Address(),
 					Chain: chain,

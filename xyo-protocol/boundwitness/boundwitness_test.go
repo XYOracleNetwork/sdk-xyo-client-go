@@ -427,3 +427,30 @@ func TestWrapperRecursiveDigAndHelpers(t *testing.T) {
 		t.Fatal("expected ParseTuple to reject malformed tuple[2]")
 	}
 }
+
+func TestPayloadsBySchemaIgnoresUncommittedExtras(t *testing.T) {
+	acct, err := account.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	committed := payload.NewIdPayload("committed")
+	extra := payload.NewIdPayload("uncommitted")
+	bw, payloads, err := boundwitness.NewBuilder().Signer(acct).Payload(committed).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrap, err := boundwitness.Wrap(bw, append(payloads, extra))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := wrap.PayloadsBySchema(payload.SchemaId)
+	if len(got) != 1 {
+		t.Fatalf("PayloadsBySchema returned %d payloads, want 1 committed", len(got))
+	}
+	if salt, _ := got[0].String("salt"); salt != "committed" {
+		t.Fatalf("PayloadsBySchema returned uncommitted payload salt=%q", salt)
+	}
+	if len(wrap.PayloadsBySchema(payload.SchemaValue)) != 0 {
+		t.Fatal("PayloadsBySchema must not invent payloads for an uncommitted schema")
+	}
+}
