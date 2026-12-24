@@ -152,13 +152,41 @@ func (w *BoundWitnessWrapper) HashesBySchema(schema string) []string {
 	return out
 }
 
-// PayloadsBySchema returns all accompanying payloads matching schema.
+// PayloadsBySchema returns accompanying payloads that both match schema and are
+// committed in payload_hashes / payload_schemas. Extra wire payloads of the same
+// schema that are not attested by the bound witness are omitted.
 func (w *BoundWitnessWrapper) PayloadsBySchema(schema string) []payload.AnyPayload {
+	hashes := w.HashesBySchema(schema)
+	if len(hashes) == 0 {
+		return nil
+	}
+	hm, err := w.PayloadsHashMap()
+	if err != nil {
+		return nil
+	}
+	dhm, err := w.PayloadsDataHashMap()
+	if err != nil {
+		return nil
+	}
 	var out []payload.AnyPayload
-	for _, p := range w.Payloads {
-		if p.GetSchema() == schema {
-			out = append(out, p)
+	seen := make(map[string]struct{}, len(hashes))
+	for _, h := range hashes {
+		key := strings.ToLower(account.StripHexPrefix(h))
+		if key == "" {
+			continue
 		}
+		if _, dup := seen[key]; dup {
+			continue
+		}
+		p, ok := hm[key]
+		if !ok {
+			p, ok = dhm[key]
+		}
+		if !ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, p)
 	}
 	return out
 }

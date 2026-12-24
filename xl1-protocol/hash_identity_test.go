@@ -10,6 +10,7 @@ import (
 
 	xl1protocol "github.com/XYOracleNetwork/sdk-xyo-client-go/xl1-protocol"
 	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/account"
+	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/boundwitness"
 	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/payload"
 	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/xyotest"
 )
@@ -194,5 +195,91 @@ func TestBlocksByHashFollowsOnlyLinkedPrefix(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestEpochOfBlockIgnoresUncommittedTimePayload(t *testing.T) {
+	signedEpoch := int64(1_700_000_000_000)
+	spoofedEpoch := int64(9_999_999_999_999)
+	fallbackEpoch := int64(1_111_111_111_111)
+
+	committed := xl1protocol.NewTimePayload(signedEpoch)
+	committedAny, err := payload.ToAnyPayload(committed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	committedHash, err := committedAny.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	spoofAny, err := payload.ToAnyPayload(xl1protocol.NewTimePayload(spoofedEpoch))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	block := &xl1protocol.HydratedBlock{
+		BoundWitness: &xl1protocol.BlockBoundWitness{
+			BoundWitness: boundwitnessBoundWitness(committedHash),
+			Epoch:        &fallbackEpoch,
+		},
+		Payloads: []payload.AnyPayload{spoofAny, committedAny},
+	}
+	got := xl1protocol.EpochOfBlock(block)
+	if got == nil || *got != signedEpoch {
+		t.Fatalf("EpochOfBlock used uncommitted time payload: got %v want %d", got, signedEpoch)
+	}
+
+	unattestedOnly := &xl1protocol.HydratedBlock{
+		BoundWitness: &xl1protocol.BlockBoundWitness{Epoch: &fallbackEpoch},
+		Payloads:     []payload.AnyPayload{spoofAny},
+	}
+	got = xl1protocol.EpochOfBlock(unattestedOnly)
+	if got == nil || *got != fallbackEpoch {
+		t.Fatalf("EpochOfBlock must fall back to $epoch, got %v", got)
+	}
+}
+
+func boundwitnessBoundWitness(payloadHash string) boundwitness.BoundWitness {
+	return boundwitness.BoundWitness{
+		PayloadHashes:  []string{payloadHash},
+		PayloadSchemas: []string{payload.SchemaTime},
+		Schema:         payload.SchemaBoundWitness,
+	}
+}
+
+func TestPositionalTransactionLookupRejectsUncommittedPayloads(t *testing.T) {
+	signer, err := account.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := xl1protocol.NewTransactionBuilder().
+		Chain("c5fe2e6f6841cbab12d8c0618be2df8c6156cc44").
+		Fees(xl1protocol.DefaultTransactionFees()).
+		Range(1, 100).
+		Payload(payload.NewIdPayload("one")).
+		Signer(signer).
+		Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx.Payloads = append(tx.Payloads, payload.NewIdPayload("extra"))
+
+	engine := xl1protocol.NewRPCEngine()
+	engine.Register(xl1protocol.RPCMethodTransactionViewerTransactionByBlockHashAndIndex, func(_ context.Context, _ []json.RawMessage) (any, error) {
+		return tx, nil
+	})
+	engine.Register(xl1protocol.RPCMethodTransactionViewerTransactionByBlockNumAndIndex, func(_ context.Context, _ []json.RawMessage) (any, error) {
+		return tx, nil
+	})
+	viewer, err := xl1protocol.NewXyoViewerHTTP("https://evil.xl1/rpc", xl1protocol.WithRPCHTTPClient(xyotest.NewHandlerHTTPClient(engine)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := viewer.Transaction.TransactionByBlockHashAndIndex(ctx, strings.Repeat("ab", 32), 0); !errors.Is(err, xl1protocol.ErrHashMismatch) {
+		t.Fatalf("TransactionByBlockHashAndIndex expected ErrHashMismatch, got %v", err)
+	}
+	if _, err := viewer.Transaction.TransactionByBlockNumberAndIndex(ctx, 1, 0); !errors.Is(err, xl1protocol.ErrHashMismatch) {
+		t.Fatalf("TransactionByBlockNumberAndIndex expected ErrHashMismatch, got %v", err)
 	}
 }

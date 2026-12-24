@@ -22,6 +22,41 @@ func hashesEqual(a, b string) bool {
 	return ca != "" && ca == cb
 }
 
+func payloadMatchesCommittedHashes(p payload.AnyPayload, hashes []string) bool {
+	if len(hashes) == 0 {
+		return false
+	}
+	want := make(map[string]struct{}, len(hashes))
+	for _, h := range hashes {
+		key := canonicalHashHex(h)
+		if key != "" {
+			want[key] = struct{}{}
+		}
+	}
+	if len(want) == 0 {
+		return false
+	}
+	if root, err := p.Hash(); err == nil {
+		if _, ok := want[canonicalHashHex(root)]; ok {
+			return true
+		}
+	}
+	if data, err := p.DataHash(); err == nil {
+		if _, ok := want[canonicalHashHex(data)]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+func anyPayloadMatchesCommittedHashes(p any, hashes []string) bool {
+	ap, err := payload.ToAnyPayload(p)
+	if err != nil {
+		return false
+	}
+	return payloadMatchesCommittedHashes(ap, hashes)
+}
+
 func requireHashMatch(kind, requested, computed string) error {
 	req := canonicalHashHex(requested)
 	if req == "" {

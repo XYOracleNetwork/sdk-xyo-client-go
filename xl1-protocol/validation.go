@@ -255,6 +255,9 @@ func ValidateTransactionWithSigners(ht *HydratedTransaction, signerValidators ..
 	}
 
 	for i, p := range ht.Payloads {
+		if !anyPayloadMatchesCommittedHashes(p, tx.PayloadHashes) {
+			continue
+		}
 		ap, err := payload.ToAnyPayload(p)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("payload[%d]: %w", i, err))
