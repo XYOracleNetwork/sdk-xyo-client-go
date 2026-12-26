@@ -196,3 +196,51 @@ func TestBlocksByHashFollowsOnlyLinkedPrefix(t *testing.T) {
 		})
 	}
 }
+
+func TestBlocksByNumberFollowsLinkedPrefix(t *testing.T) {
+	makeBlock := func(height int64, previous *string) xl1protocol.HydratedBlock {
+		bw := &xl1protocol.BlockBoundWitness{Block: height, Previous: previous, Chain: "c5fe2e6f6841cbab12d8c0618be2df8c6156cc44"}
+		h, err := bw.Hash()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return xl1protocol.HydratedBlock{BoundWitness: bw, Hash: h}
+	}
+	first := makeBlock(0, nil)
+	middle := makeBlock(1, &first.Hash)
+	head := makeBlock(2, &middle.Hash)
+	engine := xl1protocol.NewRPCEngine()
+	var page []xl1protocol.HydratedBlock
+	engine.Register(xl1protocol.RPCMethodBlockViewerBlocksByNumber, func(_ context.Context, _ []json.RawMessage) (any, error) {
+		return page, nil
+	})
+	viewer, err := xl1protocol.NewXyoViewerHTTP("https://test.xl1/rpc", xl1protocol.WithRPCHTTPClient(xyotest.NewHandlerHTTPClient(engine)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		number xl1protocol.XL1BlockNumber
+		blocks []xl1protocol.HydratedBlock
+		want   int
+	}{
+		{"linked", 2, []xl1protocol.HydratedBlock{head, middle, first}, 3},
+		{"wrong height", 2, []xl1protocol.HydratedBlock{middle, head}, 0},
+		{"broken link", 2, []xl1protocol.HydratedBlock{head, first, middle}, 1},
+		{"after genesis", 2, []xl1protocol.HydratedBlock{head, middle, first, head}, 3},
+		{"genesis only", 0, []xl1protocol.HydratedBlock{first, middle}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			page = tc.blocks
+			got, err := viewer.Block.BlocksByNumber(context.Background(), tc.number, len(page))
+			if err != nil || len(got) != tc.want {
+				t.Fatalf("got %d blocks, want %d, err %v", len(got), tc.want, err)
+			}
+			for i, b := range got {
+				if b.Hash != page[i].Hash {
+					t.Fatalf("wrong block at %d", i)
+				}
+			}
+		})
+	}
+}

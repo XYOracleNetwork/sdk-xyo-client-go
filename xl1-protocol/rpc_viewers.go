@@ -50,7 +50,7 @@ func (v *BlockViewer) BlocksByNumber(ctx context.Context, blockNumber XL1BlockNu
 	if err := v.transport.Call(ctx, RPCMethodBlockViewerBlocksByNumber, &out, params...); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return linkedBlockNumberPrefix(out, blockNumber), nil
 }
 
 func (v *BlockViewer) PayloadsByHash(ctx context.Context, hashes []string) ([]payload.AnyPayload, error) {
