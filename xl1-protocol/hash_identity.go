@@ -87,3 +87,21 @@ func linkedBlockPrefix(blocks []HydratedBlock, expected string) []HydratedBlock 
 	}
 	return blocks
 }
+
+// Only return the uninterrupted prefix whose first signed height matches expectedNumber.
+func linkedBlockNumberPrefix(blocks []HydratedBlock, expectedNumber XL1BlockNumber) []HydratedBlock {
+	if len(blocks) == 0 {
+		return blocks
+	}
+	first := blocks[0]
+	if first.BoundWitness == nil || first.BoundWitness.Block != int64(expectedNumber) {
+		return blocks[:0:0]
+	}
+	if first.BoundWitness.Previous == nil {
+		return blocks[:1:1]
+	}
+	rest := linkedBlockPrefix(blocks[1:], *first.BoundWitness.Previous)
+	out := make([]HydratedBlock, 1, 1+len(rest))
+	out[0] = first
+	return append(out, rest...)
+}
