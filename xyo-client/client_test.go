@@ -179,6 +179,59 @@ func TestNodeClientAndArchivistWrapperHTTP(t *testing.T) {
 	}
 }
 
+func TestNodeClientRejectsUnsignedAndSwappedResponses(t *testing.T) {
+	clientAcct, err := xyotest.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	victimAcct, err := xyotest.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	unsigned, unsignedPayloads, err := boundwitness.NewBuilder().
+		Participant(victimAcct.Address(), nil).
+		Payload(payload.NewIdPayload("forged-attestation")).
+		BuildUnsigned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	real, _, err := boundwitness.NewBuilder().
+		Signer(clientAcct).
+		Payload(payload.NewIdPayload("committed")).
+		Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var mode string
+	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		switch mode {
+		case "unsigned":
+			_ = json.NewEncoder(w).Encode([]any{unsigned, unsignedPayloads})
+		case "swapped":
+			_ = json.NewEncoder(w).Encode([]any{real, []any{payload.NewIdPayload("attacker-body")}})
+		}
+	})
+	node, err := xyoclient.NewNodeClient("https://evil.archivist/Archivist", clientAcct,
+		xyoclient.WithHTTPClient(xyotest.NewHandlerHTTPClient(handler)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	q := payload.NewBasePayload(xyoclient.QuerySchemaArchivistGet)
+
+	mode = "unsigned"
+	if _, err := node.Query(ctx, q); err == nil {
+		t.Fatal("unsigned BoundWitness response must be rejected")
+	}
+	mode = "swapped"
+	if _, err := node.Query(ctx, q); err == nil {
+		t.Fatal("payload-swapped BoundWitness response must be rejected")
+	}
+}
+
 func TestMemoryArchivistPaginationDeleteAndClear(t *testing.T) {
 	ctx := context.Background()
 	mem, err := xyoclient.NewMemoryArchivist(nil)

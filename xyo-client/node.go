@@ -222,6 +222,16 @@ func parseResultTuple(raw []byte) (*ModuleQueryResult, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse query response tuple: %w", err)
 	}
+	if errs := boundwitness.ValidateBoundWitness(wrapper.BoundWitness); len(errs) != 0 {
+		return nil, fmt.Errorf("query response bound witness invalid: %w", errs[0])
+	}
+	missing, err := wrapper.MissingPayloads()
+	if err != nil {
+		return nil, fmt.Errorf("query response payload hashes: %w", err)
+	}
+	if len(missing) > 0 {
+		return nil, fmt.Errorf("query response missing committed payloads: %v", missing)
+	}
 	return &ModuleQueryResult{
 		BoundWitness: wrapper.BoundWitness,
 		Payloads:     wrapper.Payloads,
