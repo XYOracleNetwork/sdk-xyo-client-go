@@ -26,6 +26,9 @@ func (v *BlockViewer) CurrentBlock(ctx context.Context) (*HydratedBlock, error) 
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, err
 	}
+	if err := bindReturnedBlock(&out, ""); err != nil {
+		return nil, err
+	}
 	return &out, nil
 }
 
@@ -50,7 +53,7 @@ func (v *BlockViewer) BlocksByNumber(ctx context.Context, blockNumber XL1BlockNu
 	if err := v.transport.Call(ctx, RPCMethodBlockViewerBlocksByNumber, &out, params...); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return linkedBlockNumberPrefix(out, blockNumber), nil
 }
 
 func (v *BlockViewer) PayloadsByHash(ctx context.Context, hashes []string) ([]payload.AnyPayload, error) {
@@ -253,6 +256,9 @@ func (v *FinalizationViewer) Head(ctx context.Context) (*HydratedBlock, error) {
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, err
 	}
+	if err := bindReturnedBlock(&out, ""); err != nil {
+		return nil, err
+	}
 	return &out, nil
 }
 
@@ -268,7 +274,7 @@ func (v *MempoolViewer) PendingTransactions(ctx context.Context, options ...any)
 	if err := v.transport.Call(ctx, RPCMethodMempoolViewerPendingTransactions, &out, options...); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return bindHydratedTransactionList(out), nil
 }
 
 func (v *MempoolViewer) PendingBlocks(ctx context.Context, options ...any) ([]HydratedBlock, error) {
@@ -276,7 +282,7 @@ func (v *MempoolViewer) PendingBlocks(ctx context.Context, options ...any) ([]Hy
 	if err := v.transport.Call(ctx, RPCMethodMempoolViewerPendingBlocks, &out, options...); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return bindHydratedBlockList(out), nil
 }
 
 // TimeSyncViewer converts and queries time across XL1, epoch, and Ethereum domains.
