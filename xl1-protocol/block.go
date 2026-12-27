@@ -238,18 +238,27 @@ func (hb *HydratedBlock) UnmarshalJSON(data []byte) error {
 }
 
 // EpochOfBlock returns the authoritative epoch milliseconds for a HydratedBlock:
-// prefers a signed network.xyo.time payload's epoch field, falling back to unsigned $epoch client meta.
+// prefers a committed network.xyo.time payload's epoch field (hash in payload_hashes),
+// falling back to unsigned $epoch client meta. Unattested extra time payloads are ignored.
 func EpochOfBlock(hb *HydratedBlock) *int64 {
 	if hb == nil {
 		return nil
 	}
+	var committed []string
+	if hb.BoundWitness != nil {
+		committed = hb.BoundWitness.PayloadHashes
+	}
 	for _, p := range hb.Payloads {
-		if p.GetSchema() == payload.SchemaTime {
-			var tp TimePayload
-			if err := p.DecodeInto(&tp); err == nil && tp.Epoch != nil {
-				v := *tp.Epoch
-				return &v
-			}
+		if p.GetSchema() != payload.SchemaTime {
+			continue
+		}
+		if !payloadMatchesCommittedHashes(p, committed) {
+			continue
+		}
+		var tp TimePayload
+		if err := p.DecodeInto(&tp); err == nil && tp.Epoch != nil {
+			v := *tp.Epoch
+			return &v
 		}
 	}
 	if hb.BoundWitness != nil && hb.BoundWitness.Epoch != nil {
