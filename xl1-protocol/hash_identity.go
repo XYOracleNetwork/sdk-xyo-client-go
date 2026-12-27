@@ -70,32 +70,37 @@ func requireHashMatch(kind, requested, computed string) error {
 }
 
 func bindCommittedPayloads(kind string, hashes, schemas []string, payloads []any) error {
-	if len(hashes) != len(payloads) || len(schemas) != len(payloads) {
-		return fmt.Errorf("%w: inconsistent %s payload counts", ErrHashMismatch, kind)
+	if len(hashes) != len(schemas) {
+		return fmt.Errorf("%w: inconsistent %s payload metadata counts", ErrHashMismatch, kind)
 	}
 	type commitment struct{ hash, schema string }
-	remaining := make(map[commitment]int, len(payloads))
+	remaining := make(map[commitment]int, len(hashes))
 	for i, h := range hashes {
 		remaining[commitment{canonicalHashHex(h), schemas[i]}]++
 	}
+	seen := make(map[commitment]struct{}, len(remaining))
 	for i, p := range payloads {
 		body, err := payload.ToAnyPayload(p)
 		if err != nil {
 			return fmt.Errorf("%w: invalid %s payload %d", ErrHashMismatch, kind, i)
 		}
 		h, err := payload.Hash(p)
-		key := commitment{h, body.GetSchema()}
+		key := commitment{canonicalHashHex(h), body.GetSchema()}
 		if err != nil || remaining[key] == 0 {
 			return fmt.Errorf("%w: uncommitted %s payload %d", ErrHashMismatch, kind, i)
 		}
 		remaining[key]--
+		seen[key] = struct{}{}
+	}
+	if len(seen) != len(remaining) {
+		return fmt.Errorf("%w: missing committed %s payloads", ErrHashMismatch, kind)
 	}
 	return nil
 }
 
 func bindReturnedTransaction(tx *HydratedTransaction, requested string) error {
 	if tx == nil || tx.BoundWitness == nil {
-		return nil
+		return fmt.Errorf("%w: missing transaction bound witness", ErrHashMismatch)
 	}
 	computed, err := tx.BoundWitness.Hash()
 	if err != nil {
@@ -110,7 +115,7 @@ func bindReturnedTransaction(tx *HydratedTransaction, requested string) error {
 
 func bindReturnedBlock(block *HydratedBlock, requested string) error {
 	if block == nil || block.BoundWitness == nil {
-		return nil
+		return fmt.Errorf("%w: missing block bound witness", ErrHashMismatch)
 	}
 	computed, err := block.BoundWitness.Hash()
 	if err != nil {
@@ -152,14 +157,42 @@ func bindHydratedBlockList(blocks []HydratedBlock) []HydratedBlock {
 // Only return the uninterrupted prefix anchored at the requested hash.
 // A later match cannot repair a missing or substituted predecessor.
 func linkedBlockPrefix(blocks []HydratedBlock, expected string) []HydratedBlock {
+	if canonicalHashHex(expected) == "" {
+		return blocks[:0:0]
+	}
 	for i := range blocks {
 		if err := bindReturnedBlock(&blocks[i], expected); err != nil {
 			return blocks[:i:i]
 		}
-		if blocks[i].BoundWitness.Previous == nil {
+		if blocks[i].BoundWitness.Previous == nil || canonicalHashHex(*blocks[i].BoundWitness.Previous) == "" {
 			return blocks[: i+1 : i+1]
 		}
 		expected = *blocks[i].BoundWitness.Previous
+	}
+	return blocks
+}
+
+// Only return the uninterrupted descending prefix anchored at expectedNumber
+// whose blocks bind their committed payloads, link through previous hashes, and
+// decrement height by 1 at each step.
+func linkedBlockNumberPrefix(blocks []HydratedBlock, expectedNumber XL1BlockNumber) []HydratedBlock {
+	if len(blocks) == 0 {
+		return blocks
+	}
+	if err := bindReturnedBlock(&blocks[0], ""); err != nil || blocks[0].BoundWitness.Block != int64(expectedNumber) {
+		return blocks[:0:0]
+	}
+	for i := 1; i < len(blocks); i++ {
+		prev := blocks[i-1].BoundWitness
+		if prev.Previous == nil || canonicalHashHex(*prev.Previous) == "" || prev.Block <= 0 {
+			return blocks[:i:i]
+		}
+		if err := bindReturnedBlock(&blocks[i], *prev.Previous); err != nil {
+			return blocks[:i:i]
+		}
+		if blocks[i].BoundWitness.Block != prev.Block-1 {
+			return blocks[:i:i]
+		}
 	}
 	return blocks
 }
