@@ -476,3 +476,53 @@ func TestMissingPayloadsNormalizesHexPrefixesAndCase(t *testing.T) {
 		t.Fatalf("expected 1 missing payload, got %v", missing)
 	}
 }
+
+func TestPayloadsBySchemaIgnoresUncommittedExtrasAndSchemaMismatch(t *testing.T) {
+	acct, err := account.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	committed := payload.NewIdPayload("committed")
+	extra := payload.NewIdPayload("uncommitted")
+	bw, payloads, err := boundwitness.NewBuilder().Signer(acct).Payload(committed).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrap, err := boundwitness.Wrap(bw, append(payloads, extra))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := wrap.PayloadsBySchema(payload.SchemaId)
+	if len(got) != 1 {
+		t.Fatalf("PayloadsBySchema returned %d payloads, want 1 committed", len(got))
+	}
+	if salt, _ := got[0].String("salt"); salt != "committed" {
+		t.Fatalf("PayloadsBySchema returned uncommitted payload salt=%q", salt)
+	}
+	if len(wrap.PayloadsBySchema(payload.SchemaValue)) != 0 {
+		t.Fatal("PayloadsBySchema must not invent payloads for an uncommitted schema")
+	}
+
+	// Mismatched payload_schemas vs actual payload schema must be rejected
+	committedHash, err := payload.Hash(committed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mismatchBW := &boundwitness.BoundWitness{
+		Schema:         boundwitness.SchemaBoundWitness,
+		Addresses:      []string{acct.Address()},
+		PreviousHashes: []*string{nil},
+		PayloadHashes:  []string{committedHash},
+		PayloadSchemas: []string{payload.SchemaValue},
+	}
+	mismatchWrap, err := boundwitness.Wrap(mismatchBW, []any{committed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotMismatch := mismatchWrap.PayloadsBySchema(payload.SchemaValue); len(gotMismatch) != 0 {
+		t.Fatalf("PayloadsBySchema must reject schema-mismatched payload, got %+v", gotMismatch)
+	}
+	if gotID := mismatchWrap.PayloadsBySchema(payload.SchemaId); len(gotID) != 0 {
+		t.Fatalf("PayloadsBySchema must not return payload under undeclared schema, got %+v", gotID)
+	}
+}

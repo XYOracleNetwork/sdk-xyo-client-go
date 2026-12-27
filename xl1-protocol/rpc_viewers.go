@@ -107,6 +107,9 @@ func (v *TransactionViewer) TransactionByBlockHashAndIndex(ctx context.Context, 
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, err
 	}
+	if err := bindReturnedTransaction(&out, ""); err != nil {
+		return nil, err
+	}
 	return &out, nil
 }
 
@@ -117,6 +120,9 @@ func (v *TransactionViewer) TransactionByBlockNumberAndIndex(ctx context.Context
 	}
 	var out HydratedTransaction
 	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, err
+	}
+	if err := bindReturnedTransaction(&out, ""); err != nil {
 		return nil, err
 	}
 	return &out, nil
