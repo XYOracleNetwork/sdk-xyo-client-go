@@ -272,7 +272,26 @@ func TestNodeClientArchivistWrapperAndRemoteModuleBranches(t *testing.T) {
 
 			// Test response format matrix on NodeClient.Query
 			var mode string
-			bwResp, _, err := boundwitness.NewBuilder().Signer(acct).Payload(payload.NewIdPayload("resp")).Build()
+			respPayload := payload.NewIdPayload("resp")
+			bwResp, builtResp, err := boundwitness.NewBuilder().Signer(acct).Payload(respPayload).Build()
+			if err != nil {
+				t.Fatal(err)
+			}
+			directPayload := payload.NewIdPayload("direct")
+			bwDirect, builtDirect, err := boundwitness.NewBuilder().Signer(acct).Payload(directPayload).Build()
+			if err != nil {
+				t.Fatal(err)
+			}
+			innerBW, _, err := boundwitness.NewBuilder().Signer(acct).Payload(payload.NewIdPayload("inner")).Build()
+			if err != nil {
+				t.Fatal(err)
+			}
+			commitBW, commitPayloads, err := boundwitness.NewBuilder().Signer(acct).Payload(innerBW).Build()
+			if err != nil {
+				t.Fatal(err)
+			}
+			notDesc := payload.NewIdPayload("not-desc")
+			bwNotDesc, builtNotDesc, err := boundwitness.NewBuilder().Signer(acct).Payload(notDesc).Build()
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -293,24 +312,31 @@ func TestNodeClientArchivistWrapperAndRemoteModuleBranches(t *testing.T) {
 					_, _ = w.Write([]byte(`{"data":["bad"]}`))
 				case "env_with_errors":
 					b, _ := json.Marshal(map[string]any{
-						"data":   []any{bwResp, []any{}},
+						"data":   []any{bwResp, builtResp},
 						"errors": []any{map[string]any{"name": "Warn", "message": "partial"}, "plain-string-err"},
 					})
 					_, _ = w.Write(b)
 				case "direct_tuple":
-					b, _ := json.Marshal([]any{bwResp, []any{payload.NewIdPayload("direct")}})
+					b, _ := json.Marshal([]any{bwDirect, builtDirect})
 					_, _ = w.Write(b)
 				case "unexpected_format":
 					_, _ = w.Write([]byte(`"just-a-string"`))
 				case "commit_bw":
 					b, _ := json.Marshal(map[string]any{
-						"data": []any{bwResp, []any{bwResp}},
+						"data": []any{commitBW, commitPayloads},
 					})
 					_, _ = w.Write(b)
 				case "describe_no_desc":
 					b, _ := json.Marshal(map[string]any{
-						"data": []any{bwResp, []any{payload.NewIdPayload("not-desc")}},
+						"data": []any{bwNotDesc, builtNotDesc},
 					})
+					_, _ = w.Write(b)
+				case "unsigned":
+					unsigned, unsignedPayloads, _ := boundwitness.NewBuilder().Signer(acct).Payload(payload.NewIdPayload("forged")).BuildUnsigned()
+					b, _ := json.Marshal([]any{unsigned, unsignedPayloads})
+					_, _ = w.Write(b)
+				case "swapped_payload":
+					b, _ := json.Marshal([]any{bwResp, []any{payload.NewIdPayload("swapped")}})
 					_, _ = w.Write(b)
 				}
 			}))
@@ -369,6 +395,14 @@ func TestNodeClientArchivistWrapperAndRemoteModuleBranches(t *testing.T) {
 			mode = "unexpected_format"
 			if _, err := nc.Query(ctx, q); err == nil {
 				t.Fatal("unexpected response format must fail")
+			}
+			mode = "unsigned"
+			if _, err := nc.Query(ctx, q); err == nil {
+				t.Fatal("unsigned query response must fail")
+			}
+			mode = "swapped_payload"
+			if _, err := nc.Query(ctx, q); err == nil {
+				t.Fatal("payload-swapped query response must fail")
 			}
 
 			// Transport error & body read error & bad URL request error

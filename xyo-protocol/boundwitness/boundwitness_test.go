@@ -2,6 +2,7 @@ package boundwitness_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/account"
@@ -425,5 +426,53 @@ func TestWrapperRecursiveDigAndHelpers(t *testing.T) {
 	// ParseTuple propagates malformed error tuple
 	if _, err := boundwitness.ParseTuple([]byte(`[{}, [], "not-an-array"]`)); err == nil {
 		t.Fatal("expected ParseTuple to reject malformed tuple[2]")
+	}
+}
+
+func TestMissingPayloadsNormalizesHexPrefixesAndCase(t *testing.T) {
+	acct, err := account.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p1 := payload.NewIdPayload("root-hash-match")
+	p2 := payload.AnyPayload{"schema": "network.xyo.test", "value": "data-hash-match", "$version": 2001003}
+	h1, err := payload.Hash(p1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dh2, err := payload.DataHash(p2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bw := &boundwitness.BoundWitness{
+		Schema:         boundwitness.SchemaBoundWitness,
+		Addresses:      []string{acct.Address()},
+		PreviousHashes: []*string{nil},
+		PayloadHashes:  []string{"0x" + strings.ToUpper(h1), " 0X" + strings.ToUpper(dh2) + " "},
+		PayloadSchemas: []string{payload.SchemaId, "network.xyo.test"},
+	}
+	w, err := boundwitness.Wrap(bw, []any{p1, p2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing, err := w.MissingPayloads()
+	if err != nil {
+		t.Fatalf("MissingPayloads error: %v", err)
+	}
+	if len(missing) != 0 {
+		t.Fatalf("expected 0 missing payloads for 0x/uppercase hashes, got %v", missing)
+	}
+
+	// Missing payload is still reported when absent
+	wMissing, err := boundwitness.Wrap(bw, []any{p1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing, err = wMissing.MissingPayloads()
+	if err != nil {
+		t.Fatalf("MissingPayloads error: %v", err)
+	}
+	if len(missing) != 1 {
+		t.Fatalf("expected 1 missing payload, got %v", missing)
 	}
 }

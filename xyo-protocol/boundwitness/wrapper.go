@@ -130,10 +130,11 @@ func (w *BoundWitnessWrapper) MissingPayloads() ([]string, error) {
 	}
 	var missing []string
 	for _, h := range w.BoundWitness.PayloadHashes {
-		if _, ok := hm[h]; ok {
+		norm := strings.ToLower(account.StripHexPrefix(strings.TrimSpace(h)))
+		if _, ok := hm[norm]; ok {
 			continue
 		}
-		if _, ok := dhm[h]; ok {
+		if _, ok := dhm[norm]; ok {
 			continue
 		}
 		missing = append(missing, h)
