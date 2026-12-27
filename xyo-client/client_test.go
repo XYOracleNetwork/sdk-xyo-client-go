@@ -2,9 +2,11 @@ package xyoclient_test
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-client"
@@ -229,6 +231,107 @@ func TestNodeClientRejectsUnsignedAndSwappedResponses(t *testing.T) {
 	mode = "swapped"
 	if _, err := node.Query(ctx, q); err == nil {
 		t.Fatal("payload-swapped BoundWitness response must be rejected")
+	}
+}
+
+func TestNodeClientStripsUncommittedPayloadsAndNormalizesHashes(t *testing.T) {
+	serverAcct, err := xyotest.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientAcct, err := xyotest.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	committed := payload.NewIdPayload("committed-only")
+	extra := payload.NewIdPayload("mitm-appended")
+	versioned := payload.AnyPayload{"schema": "network.xyo.test", "value": "by-data-hash", "$version": 2001003}
+
+	// Case 1: Valid signed response with an extra uncommitted wire payload appended.
+	realBW, realPayloads, err := boundwitness.NewBuilder().
+		Signer(serverAcct).
+		Payload(committed).
+		Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Case 2: Signed response whose payload_hashes use 0x-prefixed uppercase hex (both root hash and dataHash).
+	committedHash, err := payload.Hash(committed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	versionedDataHash, err := payload.DataHash(versioned)
+	if err != nil {
+		t.Fatal(err)
+	}
+	upperBW := &boundwitness.BoundWitness{
+		Schema:         boundwitness.SchemaBoundWitness,
+		Addresses:      []string{serverAcct.Address()},
+		PreviousHashes: []*string{nil},
+		PayloadHashes:  []string{"0x" + strings.ToUpper(committedHash), "0X" + strings.ToUpper(versionedDataHash)},
+		PayloadSchemas: []string{payload.SchemaId, "network.xyo.test"},
+	}
+	dhHex, err := upperBW.DataHash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dhBytes, err := hex.DecodeString(dhHex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sigBytes, err := serverAcct.Sign(dhBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sigHex := hex.EncodeToString(sigBytes)
+	upperBW.Signatures = []*string{&sigHex}
+
+	var mode string
+	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		switch mode {
+		case "extra":
+			_ = json.NewEncoder(w).Encode([]any{realBW, append(append([]any(nil), realPayloads...), extra)})
+		case "upper_hex":
+			_ = json.NewEncoder(w).Encode([]any{upperBW, []any{extra, versioned, committed}})
+		}
+	})
+
+	node, err := xyoclient.NewNodeClient("https://node.local/Archivist", clientAcct,
+		xyoclient.WithHTTPClient(xyotest.NewHandlerHTTPClient(handler)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	q := payload.NewBasePayload(xyoclient.QuerySchemaArchivistGet)
+
+	mode = "extra"
+	res, err := node.Query(ctx, q)
+	if err != nil {
+		t.Fatalf("extra payload query failed: %v", err)
+	}
+	if len(res.Payloads) != 1 {
+		t.Fatalf("expected 1 committed payload (extra stripped), got %d", len(res.Payloads))
+	}
+	if salt, _ := res.Payloads[0].String("salt"); salt != "committed-only" {
+		t.Fatalf("unexpected returned payload salt=%q", salt)
+	}
+
+	mode = "upper_hex"
+	res, err = node.Query(ctx, q)
+	if err != nil {
+		t.Fatalf("0x/uppercase hash query failed: %v", err)
+	}
+	if len(res.Payloads) != 2 {
+		t.Fatalf("expected 2 committed payloads (extra stripped), got %d", len(res.Payloads))
+	}
+	if salt, _ := res.Payloads[0].String("salt"); salt != "committed-only" {
+		t.Fatalf("payload[0] order mismatch: got salt=%q", salt)
+	}
+	if val, _ := res.Payloads[1].String("value"); val != "by-data-hash" {
+		t.Fatalf("payload[1] order mismatch: got value=%q", val)
 	}
 }
 

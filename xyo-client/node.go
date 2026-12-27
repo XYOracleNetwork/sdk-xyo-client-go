@@ -232,9 +232,26 @@ func parseResultTuple(raw []byte) (*ModuleQueryResult, error) {
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("query response missing committed payloads: %v", missing)
 	}
+	hm, err := wrapper.PayloadsHashMap()
+	if err != nil {
+		return nil, fmt.Errorf("query response payload hashes: %w", err)
+	}
+	dhm, err := wrapper.PayloadsDataHashMap()
+	if err != nil {
+		return nil, fmt.Errorf("query response payload data hashes: %w", err)
+	}
+	committed := make([]payload.AnyPayload, 0, len(wrapper.BoundWitness.PayloadHashes))
+	for _, h := range wrapper.BoundWitness.PayloadHashes {
+		norm := strings.ToLower(account.StripHexPrefix(strings.TrimSpace(h)))
+		if p, ok := hm[norm]; ok {
+			committed = append(committed, p)
+		} else if p, ok := dhm[norm]; ok {
+			committed = append(committed, p)
+		}
+	}
 	return &ModuleQueryResult{
 		BoundWitness: wrapper.BoundWitness,
-		Payloads:     wrapper.Payloads,
+		Payloads:     committed,
 		Errors:       wrapper.Errors,
 	}, nil
 }
