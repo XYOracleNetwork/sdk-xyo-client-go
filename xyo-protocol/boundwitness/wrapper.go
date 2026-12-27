@@ -130,10 +130,11 @@ func (w *BoundWitnessWrapper) MissingPayloads() ([]string, error) {
 	}
 	var missing []string
 	for _, h := range w.BoundWitness.PayloadHashes {
-		if _, ok := hm[h]; ok {
+		norm := strings.ToLower(account.StripHexPrefix(strings.TrimSpace(h)))
+		if _, ok := hm[norm]; ok {
 			continue
 		}
-		if _, ok := dhm[h]; ok {
+		if _, ok := dhm[norm]; ok {
 			continue
 		}
 		missing = append(missing, h)
@@ -171,7 +172,7 @@ func (w *BoundWitnessWrapper) PayloadsBySchema(schema string) []payload.AnyPaylo
 	var out []payload.AnyPayload
 	seen := make(map[string]struct{}, len(hashes))
 	for _, h := range hashes {
-		key := strings.ToLower(account.StripHexPrefix(h))
+		key := strings.ToLower(account.StripHexPrefix(strings.TrimSpace(h)))
 		if key == "" {
 			continue
 		}
@@ -183,6 +184,9 @@ func (w *BoundWitnessWrapper) PayloadsBySchema(schema string) []payload.AnyPaylo
 			p, ok = dhm[key]
 		}
 		if !ok {
+			continue
+		}
+		if p.GetSchema() != schema {
 			continue
 		}
 		seen[key] = struct{}{}

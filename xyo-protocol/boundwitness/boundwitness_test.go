@@ -2,6 +2,7 @@ package boundwitness_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/account"
@@ -428,7 +429,55 @@ func TestWrapperRecursiveDigAndHelpers(t *testing.T) {
 	}
 }
 
-func TestPayloadsBySchemaIgnoresUncommittedExtras(t *testing.T) {
+func TestMissingPayloadsNormalizesHexPrefixesAndCase(t *testing.T) {
+	acct, err := account.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p1 := payload.NewIdPayload("root-hash-match")
+	p2 := payload.AnyPayload{"schema": "network.xyo.test", "value": "data-hash-match", "$version": 2001003}
+	h1, err := payload.Hash(p1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dh2, err := payload.DataHash(p2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bw := &boundwitness.BoundWitness{
+		Schema:         boundwitness.SchemaBoundWitness,
+		Addresses:      []string{acct.Address()},
+		PreviousHashes: []*string{nil},
+		PayloadHashes:  []string{"0x" + strings.ToUpper(h1), " 0X" + strings.ToUpper(dh2) + " "},
+		PayloadSchemas: []string{payload.SchemaId, "network.xyo.test"},
+	}
+	w, err := boundwitness.Wrap(bw, []any{p1, p2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing, err := w.MissingPayloads()
+	if err != nil {
+		t.Fatalf("MissingPayloads error: %v", err)
+	}
+	if len(missing) != 0 {
+		t.Fatalf("expected 0 missing payloads for 0x/uppercase hashes, got %v", missing)
+	}
+
+	// Missing payload is still reported when absent
+	wMissing, err := boundwitness.Wrap(bw, []any{p1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing, err = wMissing.MissingPayloads()
+	if err != nil {
+		t.Fatalf("MissingPayloads error: %v", err)
+	}
+	if len(missing) != 1 {
+		t.Fatalf("expected 1 missing payload, got %v", missing)
+	}
+}
+
+func TestPayloadsBySchemaIgnoresUncommittedExtrasAndSchemaMismatch(t *testing.T) {
 	acct, err := account.RandomAccount()
 	if err != nil {
 		t.Fatal(err)
@@ -452,5 +501,28 @@ func TestPayloadsBySchemaIgnoresUncommittedExtras(t *testing.T) {
 	}
 	if len(wrap.PayloadsBySchema(payload.SchemaValue)) != 0 {
 		t.Fatal("PayloadsBySchema must not invent payloads for an uncommitted schema")
+	}
+
+	// Mismatched payload_schemas vs actual payload schema must be rejected
+	committedHash, err := payload.Hash(committed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mismatchBW := &boundwitness.BoundWitness{
+		Schema:         boundwitness.SchemaBoundWitness,
+		Addresses:      []string{acct.Address()},
+		PreviousHashes: []*string{nil},
+		PayloadHashes:  []string{committedHash},
+		PayloadSchemas: []string{payload.SchemaValue},
+	}
+	mismatchWrap, err := boundwitness.Wrap(mismatchBW, []any{committed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotMismatch := mismatchWrap.PayloadsBySchema(payload.SchemaValue); len(gotMismatch) != 0 {
+		t.Fatalf("PayloadsBySchema must reject schema-mismatched payload, got %+v", gotMismatch)
+	}
+	if gotID := mismatchWrap.PayloadsBySchema(payload.SchemaId); len(gotID) != 0 {
+		t.Fatalf("PayloadsBySchema must not return payload under undeclared schema, got %+v", gotID)
 	}
 }
