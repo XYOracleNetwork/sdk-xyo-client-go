@@ -1110,13 +1110,22 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 	}
 
 	// Comprehensive mock XL1 server covering EVERY viewer & runner method + RPCEngineFromConnection proxy!
+	sampleBlockPayload := payload.AnyPayload{"schema": payload.SchemaTime, "epoch": int64(1700000000000)}
+	sampleBlockPayloadHash, err := sampleBlockPayload.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
 	sampleBlock := xl1protocol.HydratedBlock{
 		BoundWitness: &xl1protocol.BlockBoundWitness{
-			BoundWitness: boundwitness.BoundWitness{Schema: payload.SchemaBoundWitness},
-			Block:        42,
-			Chain:        "c5fe2e6f6841cbab12d8c0618be2df8c6156cc44",
+			BoundWitness: boundwitness.BoundWitness{
+				Schema:         payload.SchemaBoundWitness,
+				PayloadHashes:  []string{sampleBlockPayloadHash},
+				PayloadSchemas: []string{payload.SchemaTime},
+			},
+			Block: 42,
+			Chain: "c5fe2e6f6841cbab12d8c0618be2df8c6156cc44",
 		},
-		Payloads: []payload.AnyPayload{{"schema": payload.SchemaTime, "epoch": int64(1700000000000)}},
+		Payloads: []payload.AnyPayload{sampleBlockPayload},
 	}
 	sampleTx := xl1protocol.HydratedTransaction{
 		BoundWitness: &xl1protocol.TransactionBoundWitness{

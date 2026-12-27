@@ -34,6 +34,30 @@ func requireHashMatch(kind, requested, computed string) error {
 	return nil
 }
 
+func bindCommittedPayloads(kind string, hashes, schemas []string, payloads []any) error {
+	if len(hashes) != len(payloads) || len(schemas) != len(payloads) {
+		return fmt.Errorf("%w: inconsistent %s payload counts", ErrHashMismatch, kind)
+	}
+	type commitment struct{ hash, schema string }
+	remaining := make(map[commitment]int, len(payloads))
+	for i, h := range hashes {
+		remaining[commitment{canonicalHashHex(h), schemas[i]}]++
+	}
+	for i, p := range payloads {
+		body, err := payload.ToAnyPayload(p)
+		if err != nil {
+			return fmt.Errorf("%w: invalid %s payload %d", ErrHashMismatch, kind, i)
+		}
+		h, err := payload.Hash(p)
+		key := commitment{h, body.GetSchema()}
+		if err != nil || remaining[key] == 0 {
+			return fmt.Errorf("%w: uncommitted %s payload %d", ErrHashMismatch, kind, i)
+		}
+		remaining[key]--
+	}
+	return nil
+}
+
 func bindReturnedTransaction(tx *HydratedTransaction, requested string) error {
 	if tx == nil || tx.BoundWitness == nil {
 		return nil
@@ -46,44 +70,61 @@ func bindReturnedTransaction(tx *HydratedTransaction, requested string) error {
 	if err := requireHashMatch("transaction", requested, computed); err != nil {
 		return err
 	}
+	return bindCommittedPayloads("transaction", tx.BoundWitness.PayloadHashes, tx.BoundWitness.PayloadSchemas, tx.Payloads)
+}
 
-	// The witness pins the transaction identity. Match each separately supplied
-	// body to one signed root hash and schema, independent of response order.
-	bw := tx.BoundWitness
-	if len(bw.PayloadHashes) != len(tx.Payloads) || len(bw.PayloadSchemas) != len(tx.Payloads) {
-		return fmt.Errorf("%w: inconsistent transaction payload counts", ErrHashMismatch)
+func bindReturnedBlock(block *HydratedBlock, requested string) error {
+	if block == nil || block.BoundWitness == nil {
+		return nil
 	}
-	type commitment struct{ hash, schema string }
-	remaining := make(map[commitment]int, len(tx.Payloads))
-	for i, h := range bw.PayloadHashes {
-		remaining[commitment{canonicalHashHex(h), bw.PayloadSchemas[i]}]++
+	computed, err := block.BoundWitness.Hash()
+	if err != nil {
+		return fmt.Errorf("compute block hash: %w", err)
 	}
-	for i, p := range tx.Payloads {
-		body, err := payload.ToAnyPayload(p)
-		if err != nil {
-			return fmt.Errorf("%w: invalid transaction payload %d", ErrHashMismatch, i)
+	block.Hash = computed
+	if err := requireHashMatch("block", requested, computed); err != nil {
+		return err
+	}
+	bodies := make([]any, len(block.Payloads))
+	for i, p := range block.Payloads {
+		bodies[i] = p
+	}
+	return bindCommittedPayloads("block", block.BoundWitness.PayloadHashes, block.BoundWitness.PayloadSchemas, bodies)
+}
+
+func bindHydratedTransactionList(txs []HydratedTransaction) []HydratedTransaction {
+	out := make([]HydratedTransaction, 0, len(txs))
+	for i := range txs {
+		if err := bindReturnedTransaction(&txs[i], ""); err != nil {
+			continue
 		}
-		h, err := payload.Hash(p)
-		key := commitment{h, body.GetSchema()}
-		if err != nil || remaining[key] == 0 {
-			return fmt.Errorf("%w: uncommitted transaction payload %d", ErrHashMismatch, i)
-		}
-		remaining[key]--
+		out = append(out, txs[i])
 	}
-	return nil
+	return out
+}
+
+func bindHydratedBlockList(blocks []HydratedBlock) []HydratedBlock {
+	out := make([]HydratedBlock, 0, len(blocks))
+	for i := range blocks {
+		if err := bindReturnedBlock(&blocks[i], ""); err != nil {
+			continue
+		}
+		out = append(out, blocks[i])
+	}
+	return out
 }
 
 // Only return the uninterrupted prefix anchored at the requested hash.
 // A later match cannot repair a missing or substituted predecessor.
 func linkedBlockPrefix(blocks []HydratedBlock, expected string) []HydratedBlock {
-	for i, block := range blocks {
-		if block.BoundWitness == nil || !hashesEqual(block.Hash, expected) {
+	for i := range blocks {
+		if err := bindReturnedBlock(&blocks[i], expected); err != nil {
 			return blocks[:i:i]
 		}
-		if block.BoundWitness.Previous == nil {
+		if blocks[i].BoundWitness.Previous == nil {
 			return blocks[: i+1 : i+1]
 		}
-		expected = *block.BoundWitness.Previous
+		expected = *blocks[i].BoundWitness.Previous
 	}
 	return blocks
 }

@@ -10,6 +10,7 @@ import (
 
 	xl1protocol "github.com/XYOracleNetwork/sdk-xyo-client-go/xl1-protocol"
 	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/account"
+	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/boundwitness"
 	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/payload"
 	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/xyotest"
 )
@@ -148,6 +149,115 @@ func TestHashLookupBindsTransactionBodies(t *testing.T) {
 	tx.Payloads = []any{b, a}
 	if _, err := viewer.ByHash(ctx, tx.Hash); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestHydratedBlockLookupsBindPayloadBodies(t *testing.T) {
+	signer, err := account.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	committed := payload.NewIdPayload("block-body")
+	committedAny, err := payload.ToAnyPayload(committed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	committedHash, err := committedAny.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := payload.NewIdPayload("attacker")
+	otherAny, err := payload.ToAnyPayload(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bw := &xl1protocol.BlockBoundWitness{
+		BoundWitness: boundwitness.BoundWitness{
+			Addresses:      []string{signer.Address()},
+			PayloadHashes:  []string{committedHash},
+			PayloadSchemas: []string{payload.SchemaId},
+			PreviousHashes: []*string{nil},
+			Schema:         payload.SchemaBoundWitness,
+		},
+		Block: 7,
+		Chain: "c5fe2e6f6841cbab12d8c0618be2df8c6156cc44",
+	}
+	h, err := bw.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	honest := xl1protocol.HydratedBlock{BoundWitness: bw, Payloads: []payload.AnyPayload{committedAny}, Hash: h}
+	swapped := xl1protocol.HydratedBlock{BoundWitness: bw, Payloads: []payload.AnyPayload{otherAny}, Hash: h}
+
+	engine := xl1protocol.NewRPCEngine()
+	var current, head xl1protocol.HydratedBlock
+	var byHash, byNumber, pendingBlocks []xl1protocol.HydratedBlock
+	var pendingTxs []xl1protocol.HydratedTransaction
+	engine.Register(xl1protocol.RPCMethodBlockViewerCurrentBlock, func(context.Context, []json.RawMessage) (any, error) { return current, nil })
+	engine.Register(xl1protocol.RPCMethodFinalizationViewerHead, func(context.Context, []json.RawMessage) (any, error) { return head, nil })
+	engine.Register(xl1protocol.RPCMethodBlockViewerBlocksByHash, func(context.Context, []json.RawMessage) (any, error) { return byHash, nil })
+	engine.Register(xl1protocol.RPCMethodBlockViewerBlocksByNumber, func(context.Context, []json.RawMessage) (any, error) { return byNumber, nil })
+	engine.Register(xl1protocol.RPCMethodMempoolViewerPendingBlocks, func(context.Context, []json.RawMessage) (any, error) {
+		return pendingBlocks, nil
+	})
+	engine.Register(xl1protocol.RPCMethodMempoolViewerPendingTransactions, func(context.Context, []json.RawMessage) (any, error) {
+		return pendingTxs, nil
+	})
+	viewer, err := xl1protocol.NewXyoViewerHTTP("https://evil.xl1/rpc", xl1protocol.WithRPCHTTPClient(xyotest.NewHandlerHTTPClient(engine)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	current, head = swapped, swapped
+	if _, err := viewer.CurrentBlock(ctx); !errors.Is(err, xl1protocol.ErrHashMismatch) {
+		t.Fatalf("CurrentBlock swapped body: %v", err)
+	}
+	if _, err := viewer.FinalizedHead(ctx); !errors.Is(err, xl1protocol.ErrHashMismatch) {
+		t.Fatalf("FinalizedHead swapped body: %v", err)
+	}
+
+	current, head = honest, honest
+	if got, err := viewer.CurrentBlock(ctx); err != nil || got == nil || got.Hash != h {
+		t.Fatalf("CurrentBlock honest: %+v err=%v", got, err)
+	}
+
+	byHash = []xl1protocol.HydratedBlock{swapped}
+	blocks, err := viewer.Block.BlocksByHash(ctx, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(blocks) != 0 {
+		t.Fatalf("BlocksByHash must drop swapped bodies, got %d", len(blocks))
+	}
+
+	byNumber = []xl1protocol.HydratedBlock{swapped, honest}
+	pendingBlocks = []xl1protocol.HydratedBlock{swapped, honest}
+	gotNumber, err := viewer.Block.BlocksByNumber(ctx, 7)
+	if err != nil || len(gotNumber) != 1 || gotNumber[0].Hash != h {
+		t.Fatalf("BlocksByNumber: %+v err=%v", gotNumber, err)
+	}
+	gotPending, err := viewer.Mempool.PendingBlocks(ctx)
+	if err != nil || len(gotPending) != 1 || gotPending[0].Hash != h {
+		t.Fatalf("PendingBlocks: %+v err=%v", gotPending, err)
+	}
+
+	tx, err := xl1protocol.NewTransactionBuilder().
+		Chain("c5fe2e6f6841cbab12d8c0618be2df8c6156cc44").
+		Fees(xl1protocol.DefaultTransactionFees()).
+		Range(1, 100).
+		Payload(payload.NewIdPayload("pending")).
+		Signer(signer).
+		Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	badTx := *tx
+	badTx.Payloads = []any{payload.NewIdPayload("other")}
+	pendingTxs = []xl1protocol.HydratedTransaction{badTx, *tx}
+	gotPendingTxs, err := viewer.PendingTransactions(ctx)
+	if err != nil || len(gotPendingTxs) != 1 || gotPendingTxs[0].Hash != tx.Hash {
+		t.Fatalf("PendingTransactions: %+v err=%v", gotPendingTxs, err)
 	}
 }
 
