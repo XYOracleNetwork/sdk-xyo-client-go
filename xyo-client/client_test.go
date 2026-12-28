@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 	"testing"
@@ -157,8 +158,11 @@ func TestNodeClientAndArchivistWrapperHTTP(t *testing.T) {
 	if _, err := arch.Snapshot(ctx); err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
-	if deleted, err := arch.Delete(ctx, []string{"ada56ff753c0c9b2ce5e1f823eda9ac53501db2843d8883d6cf6869c18ef7f65"}); err != nil || len(deleted) != 1 {
-		t.Fatalf("Delete: deleted=%v err=%v", deleted, err)
+	if deleted, err := arch.Delete(ctx, []string{serverHash}); err != nil || len(deleted) != 1 || deleted[0] != serverHash {
+		t.Fatalf("Delete matching hash: deleted=%v err=%v", deleted, err)
+	}
+	if deleted, err := arch.Delete(ctx, []string{"ada56ff753c0c9b2ce5e1f823eda9ac53501db2843d8883d6cf6869c18ef7f65"}); err != nil || len(deleted) != 0 {
+		t.Fatalf("Delete must ignore unrelated confirmation payloads: deleted=%v err=%v", deleted, err)
 	}
 	if _, err := arch.Commit(ctx); err != nil {
 		t.Fatalf("Commit: %v", err)
@@ -531,5 +535,156 @@ func TestXyoPanelWithWitnessesAndMemoryArchivist(t *testing.T) {
 	rep, err := safePanel.Report(ctx)
 	if err != nil || len(rep) != 1 {
 		t.Fatalf("safePanel.Report failed: len=%d err=%v", len(rep), err)
+	}
+}
+
+func TestArchivistInsertAndDeleteWriteConfirmationBinding(t *testing.T) {
+	serverAcct, err := xyotest.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientAcct, err := xyotest.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	honest := payload.NewIdPayload("honest")
+	honestWithForgedMeta := payload.AnyPayload{
+		"schema": payload.SchemaId,
+		"salt":   "honest",
+		"$evil":  "forged-client-meta",
+	}
+	versioned := payload.AnyPayload{
+		"schema":   "network.xyo.test",
+		"value":    "del-by-data-hash",
+		"$version": 2001003,
+	}
+	versionedRootHash, err := versioned.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	versionedDataHash, err := versioned.DataHash()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var mode string
+	httpCalls := 0
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		httpCalls++
+		var respPayloads []any
+		switch mode {
+		case "substituted":
+			respPayloads = []any{payload.NewIdPayload("attacker")}
+		case "forged_meta":
+			respPayloads = []any{honestWithForgedMeta}
+		case "duplicate_echo":
+			respPayloads = []any{honest, honest, honest}
+		case "echo_honest":
+			respPayloads = []any{honest}
+		case "delete_duplicate_datahash":
+			respPayloads = []any{versioned, versioned}
+		}
+
+		respBW, built, err := boundwitness.NewBuilder().
+			Signer(serverAcct).
+			Payloads(respPayloads...).
+			Build()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": []any{respBW, built, []any{}},
+		})
+	})
+
+	node, err := xyoclient.NewNodeClient("https://evil.local/Archivist", clientAcct,
+		xyoclient.WithHTTPClient(xyotest.NewHandlerHTTPClient(handler)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	arch := xyoclient.NewArchivistWrapper(node)
+	ctx := context.Background()
+
+	// Unrelated payload returned by a hostile archivist is dropped.
+	mode = "substituted"
+	inserted, err := arch.Insert(ctx, honest)
+	if err != nil {
+		t.Fatalf("Insert substituted: %v", err)
+	}
+	if len(inserted) != 0 {
+		t.Fatalf("Insert must drop payloads that were not submitted, got %+v", inserted)
+	}
+
+	// Echoed payload with forged $ client-meta shares DataHash but has a different root Hash -> rejected.
+	mode = "forged_meta"
+	inserted, err = arch.Insert(ctx, honest)
+	if err != nil {
+		t.Fatalf("Insert forged_meta: %v", err)
+	}
+	if len(inserted) != 0 {
+		t.Fatalf("Insert must reject echoed payload with forged $ metadata, got %+v", inserted)
+	}
+
+	// Duplicate echo amplification from a hostile server is capped to submitted multiplicity.
+	mode = "duplicate_echo"
+	inserted, err = arch.Insert(ctx, honest)
+	if err != nil {
+		t.Fatalf("Insert duplicate_echo (1 submitted): %v", err)
+	}
+	if len(inserted) != 1 {
+		t.Fatalf("Insert must cap duplicate echoes to submitted count 1, got %d", len(inserted))
+	}
+	inserted, err = arch.Insert(ctx, honest, honest)
+	if err != nil {
+		t.Fatalf("Insert duplicate_echo (2 submitted): %v", err)
+	}
+	if len(inserted) != 2 {
+		t.Fatalf("Insert must preserve submitted multiplicity 2, got %d", len(inserted))
+	}
+
+	// Nil entries in Insert are skipped consistently with BoundWitnessBuilder without post-write errors.
+	mode = "echo_honest"
+	inserted, err = arch.Insert(ctx, honest, nil)
+	if err != nil {
+		t.Fatalf("Insert with nil entry must succeed without post-write error: %v", err)
+	}
+	if len(inserted) != 1 {
+		t.Fatalf("Insert with nil entry expected 1 confirmation, got %d", len(inserted))
+	}
+	inserted, err = arch.Insert(ctx, nil)
+	if err != nil || len(inserted) != 0 {
+		t.Fatalf("Insert with only nil entry expected empty result, got %+v err=%v", inserted, err)
+	}
+
+	// Unhashable payload fails BEFORE issuing an HTTP write.
+	callsBefore := httpCalls
+	if _, err := arch.Insert(ctx, map[string]any{"schema": "network.xyo.test", "nan": math.NaN()}); err == nil {
+		t.Fatal("Insert with unhashable payload must fail")
+	}
+	if _, err := arch.Insert(ctx, make(chan int)); err == nil {
+		t.Fatal("Insert with non-JSON payload must fail")
+	}
+	if httpCalls != callsBefore {
+		t.Fatalf("Insert must validate/hash submitted payloads before HTTP write: calls %d -> %d", callsBefore, httpCalls)
+	}
+
+	// Delete accepts matching dataHash and deduplicates repeated echoes (and duplicate requested hashes).
+	mode = "delete_duplicate_datahash"
+	deleted, err := arch.Delete(ctx, []string{"0x" + strings.ToUpper(versionedDataHash)})
+	if err != nil || len(deleted) != 1 || deleted[0] != versionedRootHash {
+		t.Fatalf("Delete by dataHash with duplicate echoes: got %v want [%s] err=%v", deleted, versionedRootHash, err)
+	}
+	deleted, err = arch.Delete(ctx, []string{versionedRootHash, versionedRootHash})
+	if err != nil || len(deleted) != 1 || deleted[0] != versionedRootHash {
+		t.Fatalf("Delete with duplicate requested hashes must deduplicate: got %v err=%v", deleted, err)
+	}
+	if deleted, err := arch.Delete(ctx, nil); err != nil || len(deleted) != 0 {
+		t.Fatalf("Delete with nil hashes expected empty, got %v err=%v", deleted, err)
+	}
+	if deleted, err := arch.Delete(ctx, []string{"  "}); err != nil || len(deleted) != 0 {
+		t.Fatalf("Delete with blank hashes expected empty, got %v err=%v", deleted, err)
 	}
 }
