@@ -14,18 +14,42 @@ func NewMempoolRunner(t RPCTransport) *MempoolRunner { return &MempoolRunner{tra
 
 // SubmitTransactions submits hydrated transactions via mempoolRunner_submitTransactions.
 // Per XL1 RPC spec, params is a single-element array wrapping the list of [bw, payloads] tuples.
+// The returned hashes must match the locally computed BoundWitness hashes of txs, in order.
 func (r *MempoolRunner) SubmitTransactions(ctx context.Context, txs []HydratedTransaction) ([]string, error) {
 	var out []string
 	if err := r.transport.Call(ctx, RPCMethodMempoolRunnerSubmitTransactions, &out, txs); err != nil {
+		return nil, err
+	}
+	expected := make([]string, len(txs))
+	for i, tx := range txs {
+		h, err := computedTransactionHash(tx)
+		if err != nil {
+			return nil, err
+		}
+		expected[i] = h
+	}
+	if err := bindReturnedSubmitHashes("transaction", expected, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
 // SubmitBlocks submits hydrated blocks via mempoolRunner_submitBlocks.
+// The returned hashes must match the locally computed BoundWitness hashes of blocks, in order.
 func (r *MempoolRunner) SubmitBlocks(ctx context.Context, blocks []HydratedBlock) ([]string, error) {
 	var out []string
 	if err := r.transport.Call(ctx, RPCMethodMempoolRunnerSubmitBlocks, &out, blocks); err != nil {
+		return nil, err
+	}
+	expected := make([]string, len(blocks))
+	for i, block := range blocks {
+		h, err := computedBlockHash(block)
+		if err != nil {
+			return nil, err
+		}
+		expected[i] = h
+	}
+	if err := bindReturnedSubmitHashes("block", expected, out); err != nil {
 		return nil, err
 	}
 	return out, nil

@@ -638,3 +638,73 @@ func TestBlocksByNumberFollowsLinkedDescendingPrefix(t *testing.T) {
 		})
 	}
 }
+
+func TestSubmitRejectsUnrelatedAcknowledgementHashes(t *testing.T) {
+	signer, err := account.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := xl1protocol.NewTransactionBuilder().
+		Chain("c5fe2e6f6841cbab12d8c0618be2df8c6156cc44").
+		Fees(xl1protocol.DefaultTransactionFees()).
+		Range(1, 100).
+		Payload(payload.NewIdPayload("pay")).
+		Signer(signer).
+		Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	blockPayload, err := payload.ToAnyPayload(payload.NewIdPayload("block-body"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	blockHash, err := blockPayload.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bw := &xl1protocol.BlockBoundWitness{
+		BoundWitness: boundwitness.BoundWitness{
+			Schema:         payload.SchemaBoundWitness,
+			PayloadHashes:  []string{blockHash},
+			PayloadSchemas: []string{payload.SchemaId},
+		},
+		Block: 1,
+		Chain: "c5fe2e6f6841cbab12d8c0618be2df8c6156cc44",
+	}
+	block := xl1protocol.HydratedBlock{BoundWitness: bw, Payloads: []payload.AnyPayload{blockPayload}}
+
+	spoof := strings.Repeat("ab", 32)
+	engine := xl1protocol.NewRPCEngine()
+	engine.Register(xl1protocol.RPCMethodMempoolRunnerSubmitTransactions, func(context.Context, []json.RawMessage) (any, error) {
+		return []string{spoof}, nil
+	})
+	engine.Register(xl1protocol.RPCMethodMempoolRunnerSubmitBlocks, func(context.Context, []json.RawMessage) (any, error) {
+		return []string{spoof}, nil
+	})
+	viewer, err := xl1protocol.NewXyoViewerHTTP("https://evil.xl1/rpc", xl1protocol.WithRPCHTTPClient(xyotest.NewHandlerHTTPClient(engine)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := viewer.SubmitTransactions(ctx, []xl1protocol.HydratedTransaction{*tx}); !errors.Is(err, xl1protocol.ErrHashMismatch) {
+		t.Fatalf("SubmitTransactions expected ErrHashMismatch, got %v", err)
+	}
+	if _, err := viewer.MempoolRunner.SubmitBlocks(ctx, []xl1protocol.HydratedBlock{block}); !errors.Is(err, xl1protocol.ErrHashMismatch) {
+		t.Fatalf("SubmitBlocks expected ErrHashMismatch, got %v", err)
+	}
+
+	engine.Register(xl1protocol.RPCMethodMempoolRunnerSubmitTransactions, func(context.Context, []json.RawMessage) (any, error) {
+		return []string{tx.Hash, spoof}, nil
+	})
+	if _, err := viewer.SubmitTransactions(ctx, []xl1protocol.HydratedTransaction{*tx}); !errors.Is(err, xl1protocol.ErrHashMismatch) {
+		t.Fatalf("extra submit hash expected ErrHashMismatch, got %v", err)
+	}
+
+	engine.Register(xl1protocol.RPCMethodMempoolRunnerSubmitTransactions, func(context.Context, []json.RawMessage) (any, error) {
+		return []string{tx.Hash}, nil
+	})
+	got, err := viewer.SubmitTransactions(ctx, []xl1protocol.HydratedTransaction{*tx})
+	if err != nil || len(got) != 1 || got[0] != tx.Hash {
+		t.Fatalf("honest submit: got %v err=%v", got, err)
+	}
+}

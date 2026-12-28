@@ -69,6 +69,35 @@ func requireHashMatch(kind, requested, computed string) error {
 	return nil
 }
 
+func computedTransactionHash(tx HydratedTransaction) (string, error) {
+	if tx.BoundWitness == nil {
+		return "", fmt.Errorf("%w: missing transaction bound witness", ErrHashMismatch)
+	}
+	return tx.BoundWitness.Hash()
+}
+
+func computedBlockHash(block HydratedBlock) (string, error) {
+	if block.BoundWitness == nil {
+		return "", fmt.Errorf("%w: missing block bound witness", ErrHashMismatch)
+	}
+	return block.BoundWitness.Hash()
+}
+
+// bindReturnedSubmitHashes requires the JSON-RPC submit result to be 1:1 with the
+// locally computed hashes of the objects that were sent. A hostile node cannot
+// acknowledge a different transaction or block as "submitted".
+func bindReturnedSubmitHashes(kind string, expected, got []string) error {
+	if len(got) != len(expected) {
+		return fmt.Errorf("%w: %s submit returned %d hashes, want %d", ErrHashMismatch, kind, len(got), len(expected))
+	}
+	for i := range expected {
+		if err := requireHashMatch(kind, expected[i], got[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func bindCommittedPayloads(kind string, hashes, schemas []string, payloads []any) error {
 	if len(hashes) != len(schemas) {
 		return fmt.Errorf("%w: inconsistent %s payload metadata counts", ErrHashMismatch, kind)

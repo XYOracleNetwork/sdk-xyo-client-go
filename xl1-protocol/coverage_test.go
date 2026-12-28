@@ -1199,8 +1199,8 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 	backend.Register(xl1protocol.RPCMethodMempoolViewerPendingBlocks, func(context.Context, []json.RawMessage) (any, error) {
 		return []xl1protocol.HydratedBlock{sampleBlock}, nil
 	})
-	backend.Register(xl1protocol.RPCMethodMempoolRunnerSubmitTransactions, func(context.Context, []json.RawMessage) (any, error) { return []string{sampleHash}, nil })
-	backend.Register(xl1protocol.RPCMethodMempoolRunnerSubmitBlocks, func(context.Context, []json.RawMessage) (any, error) { return []string{sampleHash}, nil })
+	backend.Register(xl1protocol.RPCMethodMempoolRunnerSubmitTransactions, func(context.Context, []json.RawMessage) (any, error) { return []string{sampleTxHash}, nil })
+	backend.Register(xl1protocol.RPCMethodMempoolRunnerSubmitBlocks, func(context.Context, []json.RawMessage) (any, error) { return []string{sampleBlockHash}, nil })
 	backend.Register(xl1protocol.RPCMethodTimeSyncViewerConvertTime, func(context.Context, []json.RawMessage) (any, error) { return int64(42), nil })
 	backend.Register(xl1protocol.RPCMethodTimeSyncViewerCurrentTime, func(context.Context, []json.RawMessage) (any, error) { return []any{"xl1", int64(42)}, nil })
 	backend.Register(xl1protocol.RPCMethodTimeSyncViewerCurrentTimeAndHash, func(context.Context, []json.RawMessage) (any, error) { return []any{int64(42), sampleHash}, nil })
@@ -1337,10 +1337,10 @@ func TestRPCEngineTransportViewersAndRunnersCoverage(t *testing.T) {
 	if pb, err := viewer.Mempool.PendingBlocks(ctx); err != nil || len(pb) != 1 {
 		t.Fatalf("PendingBlocks: %v", err)
 	}
-	if sh, err := viewer.SubmitTransactions(ctx, []xl1protocol.HydratedTransaction{sampleTx}); err != nil || len(sh) != 1 {
+	if sh, err := viewer.SubmitTransactions(ctx, []xl1protocol.HydratedTransaction{sampleTx}); err != nil || len(sh) != 1 || sh[0] != sampleTxHash {
 		t.Fatalf("SubmitTransactions: %v", err)
 	}
-	if sb, err := viewer.MempoolRunner.SubmitBlocks(ctx, []xl1protocol.HydratedBlock{sampleBlock}); err != nil || len(sb) != 1 {
+	if sb, err := viewer.MempoolRunner.SubmitBlocks(ctx, []xl1protocol.HydratedBlock{sampleBlock}); err != nil || len(sb) != 1 || sb[0] != sampleBlockHash {
 		t.Fatalf("SubmitBlocks: %v", err)
 	}
 	if ct, err := viewer.TimeSync.ConvertTime(ctx, xl1protocol.TimeDomainEpoch, xl1protocol.TimeDomainXL1, 100); err != nil || ct != 42 {
