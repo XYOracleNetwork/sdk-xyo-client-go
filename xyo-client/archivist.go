@@ -3,6 +3,7 @@ package xyoclient
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/XYOracleNetwork/sdk-xyo-client-go/xyo-protocol/account"
@@ -75,9 +76,16 @@ func (a *ArchivistWrapper) Node() *NodeClient {
 	return a.node
 }
 
-func hashesOfPayloads(payloads ...any) ([]string, error) {
-	out := make([]string, 0, len(payloads))
+func normalizeHashHex(h string) string {
+	return strings.ToLower(account.StripHexPrefix(strings.TrimSpace(h)))
+}
+
+func submittedRootHashCounts(payloads ...any) (map[string]int, error) {
+	counts := make(map[string]int, len(payloads))
 	for i, raw := range payloads {
+		if raw == nil {
+			continue
+		}
 		ap, err := payload.ToAnyPayload(raw)
 		if err != nil {
 			return nil, fmt.Errorf("hash submitted payload[%d]: %w", i, err)
@@ -86,9 +94,9 @@ func hashesOfPayloads(payloads ...any) ([]string, error) {
 		if err != nil {
 			return nil, fmt.Errorf("hash submitted payload[%d]: %w", i, err)
 		}
-		out = append(out, h)
+		counts[normalizeHashHex(h)]++
 	}
-	return out, nil
+	return counts, nil
 }
 
 // Get fetches payloads by their hashes via network.xyo.query.archivist.get.
@@ -107,9 +115,14 @@ func (a *ArchivistWrapper) Get(ctx context.Context, hashes []string) ([]payload.
 }
 
 // Insert stores payloads via network.xyo.query.archivist.insert and returns the inserted payloads.
-// Only payloads whose root hash or dataHash matches a submitted object are kept, so a
-// malicious archivist cannot confirm a different object as stored.
+// Submitted root hashes are computed before sending the write; only response payloads whose exact
+// root hash matches a submitted object (bounded by submitted multiplicity) are kept, so a malicious
+// archivist cannot confirm unrelated objects, forge $ client metadata, or amplify duplicates.
 func (a *ArchivistWrapper) Insert(ctx context.Context, payloads ...any) ([]payload.AnyPayload, error) {
+	remaining, err := submittedRootHashCounts(payloads...)
+	if err != nil {
+		return nil, err
+	}
 	q := ArchivistInsertQueryPayload{
 		BasePayload: payload.BasePayload{Schema: QuerySchemaArchivistInsert},
 	}
@@ -117,11 +130,23 @@ func (a *ArchivistWrapper) Insert(ctx context.Context, payloads ...any) ([]paylo
 	if err != nil {
 		return nil, err
 	}
-	submitted, err := hashesOfPayloads(payloads...)
-	if err != nil {
-		return nil, err
+	if len(remaining) == 0 {
+		return nil, nil
 	}
-	return payload.FilterByRequestedHashes(res.Payloads, submitted)
+	out := make([]payload.AnyPayload, 0, len(res.Payloads))
+	for i, p := range res.Payloads {
+		h, err := p.Hash()
+		if err != nil {
+			return nil, fmt.Errorf("hash inserted payload[%d]: %w", i, err)
+		}
+		key := normalizeHashHex(h)
+		if remaining[key] <= 0 {
+			continue
+		}
+		remaining[key]--
+		out = append(out, p)
+	}
+	return out, nil
 }
 
 // InsertQuery sends an insert query and returns the full ModuleQueryResult.
@@ -133,8 +158,9 @@ func (a *ArchivistWrapper) InsertQuery(ctx context.Context, payloads ...any) (*M
 }
 
 // Delete removes payloads by hash via network.xyo.query.archivist.delete.
-// Confirmation hashes are taken only from response payloads that match the requested
-// set, so a remote node cannot report a different object as deleted.
+// Confirmation hashes are taken only from response payloads whose root hash or dataHash
+// matches a requested hash, deduplicated and bounded by the requested hashes so a remote
+// node cannot report unrelated objects or amplify duplicate confirmations.
 func (a *ArchivistWrapper) Delete(ctx context.Context, hashes []string) ([]string, error) {
 	q := ArchivistDeleteQueryPayload{
 		BasePayload: payload.BasePayload{Schema: QuerySchemaArchivistDelete},
@@ -144,15 +170,46 @@ func (a *ArchivistWrapper) Delete(ctx context.Context, hashes []string) ([]strin
 	if err != nil {
 		return nil, err
 	}
-	matched, err := payload.FilterByRequestedHashes(res.Payloads, hashes)
-	if err != nil {
-		return nil, err
+	if len(hashes) == 0 {
+		return nil, nil
 	}
-	deleted := make([]string, 0, len(matched))
-	for _, p := range matched {
-		if h, err := p.Hash(); err == nil {
-			deleted = append(deleted, h)
+	remaining := make(map[string]int, len(hashes))
+	for _, h := range hashes {
+		key := normalizeHashHex(h)
+		if key != "" {
+			remaining[key]++
 		}
+	}
+	if len(remaining) == 0 {
+		return nil, nil
+	}
+	seen := make(map[string]struct{}, len(res.Payloads))
+	deleted := make([]string, 0, len(res.Payloads))
+	for i, p := range res.Payloads {
+		root, err := p.Hash()
+		if err != nil {
+			return nil, fmt.Errorf("hash deleted payload[%d]: %w", i, err)
+		}
+		data, err := p.DataHash()
+		if err != nil {
+			return nil, fmt.Errorf("dataHash deleted payload[%d]: %w", i, err)
+		}
+		normRoot := normalizeHashHex(root)
+		normData := normalizeHashHex(data)
+		matchedKey := ""
+		if remaining[normRoot] > 0 {
+			matchedKey = normRoot
+		} else if remaining[normData] > 0 {
+			matchedKey = normData
+		} else {
+			continue
+		}
+		remaining[matchedKey]--
+		if _, dup := seen[normRoot]; dup {
+			continue
+		}
+		seen[normRoot] = struct{}{}
+		deleted = append(deleted, root)
 	}
 	return deleted, nil
 }

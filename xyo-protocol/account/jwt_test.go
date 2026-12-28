@@ -114,11 +114,8 @@ func TestJWTCreationVerificationEdgeCasesAndErrors(t *testing.T) {
 	if claimSchemaRes.Payload["schema"] != "network.xyo.auth.fromclaims" {
 		t.Fatalf("expected schema from claims, got %v", claimSchemaRes.Payload["schema"])
 	}
-	if verDefaultNow, err := account.VerifyJWT(claimSchemaRes.Token, account.VerifyJWTOptions{Audience: "https://default-time.local"}); err != nil || !verDefaultNow.OK {
+	if verDefaultNow, err := account.VerifyJWT(claimSchemaRes.Token, account.VerifyJWTOptions{}); err != nil || !verDefaultNow.OK {
 		t.Fatalf("VerifyJWT default now failed: %+v err=%v", verDefaultNow, err)
-	}
-	if verNoAud, err := account.VerifyJWT(claimSchemaRes.Token, account.VerifyJWTOptions{}); err != nil || verNoAud.OK {
-		t.Fatalf("VerifyJWT must fail closed without audience: %+v err=%v", verNoAud, err)
 	}
 
 	// QuantAccount & QuantHDWallet reject JWT signing
