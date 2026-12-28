@@ -157,8 +157,8 @@ func TestNodeClientAndArchivistWrapperHTTP(t *testing.T) {
 	if _, err := arch.Snapshot(ctx); err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
-	if deleted, err := arch.Delete(ctx, []string{"ada56ff753c0c9b2ce5e1f823eda9ac53501db2843d8883d6cf6869c18ef7f65"}); err != nil || len(deleted) != 1 {
-		t.Fatalf("Delete: deleted=%v err=%v", deleted, err)
+	if deleted, err := arch.Delete(ctx, []string{"ada56ff753c0c9b2ce5e1f823eda9ac53501db2843d8883d6cf6869c18ef7f65"}); err != nil || len(deleted) != 0 {
+		t.Fatalf("Delete must ignore unrelated confirmation payloads: deleted=%v err=%v", deleted, err)
 	}
 	if _, err := arch.Commit(ctx); err != nil {
 		t.Fatalf("Commit: %v", err)
@@ -531,5 +531,43 @@ func TestXyoPanelWithWitnessesAndMemoryArchivist(t *testing.T) {
 	rep, err := safePanel.Report(ctx)
 	if err != nil || len(rep) != 1 {
 		t.Fatalf("safePanel.Report failed: len=%d err=%v", len(rep), err)
+	}
+}
+
+func TestArchivistInsertDropsSubstitutedPayloads(t *testing.T) {
+	serverAcct, err := xyotest.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientAcct, err := xyotest.RandomAccount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		respBW, built, err := boundwitness.NewBuilder().
+			Signer(serverAcct).
+			Payload(payload.NewIdPayload("attacker")).
+			Build()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": []any{respBW, built, []any{}},
+		})
+	})
+	node, err := xyoclient.NewNodeClient("https://evil.local/Archivist", clientAcct,
+		xyoclient.WithHTTPClient(xyotest.NewHandlerHTTPClient(handler)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	arch := xyoclient.NewArchivistWrapper(node)
+	inserted, err := arch.Insert(context.Background(), payload.NewIdPayload("honest"))
+	if err != nil {
+		t.Fatalf("Insert: %v", err)
+	}
+	if len(inserted) != 0 {
+		t.Fatalf("Insert must drop payloads that were not submitted, got %+v", inserted)
 	}
 }

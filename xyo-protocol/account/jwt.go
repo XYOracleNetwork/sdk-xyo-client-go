@@ -106,6 +106,8 @@ type SignJWTResult struct {
 }
 
 // VerifyJWTOptions configures ES256K JWT verification.
+// Audience is required; verification fails closed when it is empty so a token
+// issued for one application cannot be accepted by another that omitted the check.
 type VerifyJWTOptions struct {
 	Audience string
 	Now      *int64
@@ -350,7 +352,7 @@ func jwtNumberClaim(m map[string]any, key string) (float64, bool) {
 }
 
 // VerifyJWT verifies an ES256K XYO JWT's structure, header/payload claims, time window,
-// audience (when non-empty), kid/iss/pub derivation consistency, and secp256k1 signature.
+// required audience, kid/iss/pub derivation consistency, and secp256k1 signature.
 func VerifyJWT(token string, opts VerifyJWTOptions) (*VerifyJWTResult, error) {
 	parts, err := DecodeJWT(token)
 	if err != nil {
@@ -408,7 +410,9 @@ func VerifyJWT(token string, opts VerifyJWTOptions) (*VerifyJWTResult, error) {
 	if nbfVal, hasNbf := jwtNumberClaim(payload, "nbf"); hasNbf && nbfVal > effectiveNow {
 		reasons = append(reasons, fmt.Sprintf("not yet valid: nbf=%v now=%v", nbfVal, effectiveNow))
 	}
-	if opts.Audience != "" && aud != opts.Audience {
+	if opts.Audience == "" {
+		reasons = append(reasons, "audience is required")
+	} else if aud != opts.Audience {
 		reasons = append(reasons, fmt.Sprintf("audience mismatch: expected %s, got %s", opts.Audience, aud))
 	}
 

@@ -75,6 +75,22 @@ func (a *ArchivistWrapper) Node() *NodeClient {
 	return a.node
 }
 
+func hashesOfPayloads(payloads ...any) ([]string, error) {
+	out := make([]string, 0, len(payloads))
+	for i, raw := range payloads {
+		ap, err := payload.ToAnyPayload(raw)
+		if err != nil {
+			return nil, fmt.Errorf("hash submitted payload[%d]: %w", i, err)
+		}
+		h, err := ap.Hash()
+		if err != nil {
+			return nil, fmt.Errorf("hash submitted payload[%d]: %w", i, err)
+		}
+		out = append(out, h)
+	}
+	return out, nil
+}
+
 // Get fetches payloads by their hashes via network.xyo.query.archivist.get.
 // Returned payloads are filtered so only those whose root hash or dataHash is in hashes
 // are kept; a malicious or buggy archivist cannot substitute unrelated content.
@@ -91,6 +107,8 @@ func (a *ArchivistWrapper) Get(ctx context.Context, hashes []string) ([]payload.
 }
 
 // Insert stores payloads via network.xyo.query.archivist.insert and returns the inserted payloads.
+// Only payloads whose root hash or dataHash matches a submitted object are kept, so a
+// malicious archivist cannot confirm a different object as stored.
 func (a *ArchivistWrapper) Insert(ctx context.Context, payloads ...any) ([]payload.AnyPayload, error) {
 	q := ArchivistInsertQueryPayload{
 		BasePayload: payload.BasePayload{Schema: QuerySchemaArchivistInsert},
@@ -99,7 +117,11 @@ func (a *ArchivistWrapper) Insert(ctx context.Context, payloads ...any) ([]paylo
 	if err != nil {
 		return nil, err
 	}
-	return res.Payloads, nil
+	submitted, err := hashesOfPayloads(payloads...)
+	if err != nil {
+		return nil, err
+	}
+	return payload.FilterByRequestedHashes(res.Payloads, submitted)
 }
 
 // InsertQuery sends an insert query and returns the full ModuleQueryResult.
@@ -111,6 +133,8 @@ func (a *ArchivistWrapper) InsertQuery(ctx context.Context, payloads ...any) (*M
 }
 
 // Delete removes payloads by hash via network.xyo.query.archivist.delete.
+// Confirmation hashes are taken only from response payloads that match the requested
+// set, so a remote node cannot report a different object as deleted.
 func (a *ArchivistWrapper) Delete(ctx context.Context, hashes []string) ([]string, error) {
 	q := ArchivistDeleteQueryPayload{
 		BasePayload: payload.BasePayload{Schema: QuerySchemaArchivistDelete},
@@ -120,8 +144,12 @@ func (a *ArchivistWrapper) Delete(ctx context.Context, hashes []string) ([]strin
 	if err != nil {
 		return nil, err
 	}
-	var deleted []string
-	for _, p := range res.Payloads {
+	matched, err := payload.FilterByRequestedHashes(res.Payloads, hashes)
+	if err != nil {
+		return nil, err
+	}
+	deleted := make([]string, 0, len(matched))
+	for _, p := range matched {
 		if h, err := p.Hash(); err == nil {
 			deleted = append(deleted, h)
 		}
